@@ -486,3 +486,24 @@ fn nif_api() {
     assert!(has_image("![image](/image.png)"));
     assert!(!has_image("`![image](/image.png)`"));
 }
+
+#[test]
+fn relativizes_root_and_preserves_unsafe_paths() {
+    let domains = domains::DomainSet::from(["example.com".into()]);
+    for (url, expected) in [
+        ("https://example.com", "/"),
+        ("https://example.com/", "/"),
+        ("https://example.com?query=1", "/?query=1"),
+        ("https://example.com#fragment", "/#fragment"),
+        ("https://example.com:8080/path", "/path"),
+        (
+            "https://example.com//other.example/path",
+            "https://example.com//other.example/path",
+        ),
+        ("https://other.example/path", "https://other.example/path"),
+        ("mailto:user@example.com", "mailto:user@example.com"),
+        ("/example", "/example"),
+    ] {
+        assert_eq!(domains::relativize(&domains, url), expected, "{url}");
+    }
+}
