@@ -529,6 +529,29 @@ defmodule Philomena.Images do
 
   ## Media processing
 
+  defp orig_sha512_match_query(image_id, sha512) do
+    query =
+      Image
+      |> where(image_orig_sha512_hash: ^sha512)
+      |> select([i], i.id)
+      |> limit(1)
+
+    if image_id do
+      where(query, [i], i.id != ^image_id)
+    else
+      query
+    end
+  end
+
+  defp put_orig_sha512_match_id(%Multi{} = multi, %Ecto.Changeset{} = changeset) do
+    image_id = changeset.data.id
+    sha512 = Ecto.Changeset.fetch_field!(changeset, :image_orig_sha512_hash)
+
+    Multi.run(multi, :orig_sha512_match_id, fn repo, _ ->
+      {:ok, sha512 && repo.one(orig_sha512_match_query(image_id, sha512))}
+    end)
+  end
+
   defp repair_image(%Image{} = image) do
     Image
     |> where(id: ^image.id)
@@ -1581,6 +1604,7 @@ defmodule Philomena.Images do
         fn -> RateLimiter.record_action(actor, :image_create, @image_create_window) end,
         fn -> RateLimiter.rollback_action(actor, :image_create) end
       )
+      |> put_orig_sha512_match_id(image_changeset)
       |> Tags.put_canonicalize_tag_name_sets([
         {:added_tags, added_tag_names, allow_insert_new?: true, expand_implications?: true}
       ])
@@ -1588,12 +1612,14 @@ defmodule Philomena.Images do
       |> Multi.insert(:image, fn
         %{
           canonical_tags: %{added_tags: added_tags},
-          dnp_tags: tags_with_dnp
+          dnp_tags: tags_with_dnp,
+          orig_sha512_match_id: orig_sha512_match_id
         } ->
           image_changeset
           |> Image.source_changeset(added_sources, [])
           |> Image.tag_changeset(added_tags, [])
           |> Image.dnp_changeset(user, tags_with_dnp)
+          |> Image.validate_orig_sha512_hash(orig_sha512_match_id)
       end)
       |> apply_taggings(:image)
       |> Tags.put_image_count_delta(
@@ -2497,12 +2523,22 @@ defmodule Philomena.Images do
   def update_image_file(%Actor{} = actor, image_id, upload) do
     with :ok <- verify_write_access(actor),
          {:ok, image} <- load_image_member(actor, :replace_file, image_id) do
-      Multi.new()
-      |> Multi.lock_one(:locked_image, where(Image, id: ^image.id))
-      |> Multi.update(:image, fn %{locked_image: image} ->
+      # TODO: replacement is fundamentally unsafe until previews have
+      # keys which are unique per instantiation of the original file.
+      image_changeset =
         image
         |> Image.changeset(%{})
         |> Uploader.analyze_upload(upload)
+
+      Multi.new()
+      |> put_orig_sha512_match_id(image_changeset)
+      |> Multi.lock_one(:locked_image, where(Image, id: ^image.id))
+      |> Multi.update(:image, fn
+        %{locked_image: image, orig_sha512_match_id: orig_sha512_match_id} ->
+          image
+          |> Image.changeset(%{})
+          |> Ecto.Changeset.merge(image_changeset)
+          |> Image.validate_orig_sha512_hash(orig_sha512_match_id)
       end)
       |> ModerationLogs.put_log(:moderation_log, actor, fn %{image: image} ->
         {"Image.File:update", Paths.image_path(image), "Updated file of image #{image.id}"}
