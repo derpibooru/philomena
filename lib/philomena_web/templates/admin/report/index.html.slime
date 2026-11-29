@@ -18,9 +18,19 @@ h1 Reports
       = render PhilomenaWeb.Admin.ReportView, "_reports.html", reports: @system_reports, conn: @conn
 
 .block
-  .block__header
+  .block__header.page__header.flex
     span.block__header__title All Reports
     .page__pagination = pagination
+    .flex__right.page__info.hide-mobile
+      a href=~p"/admin/reports?rq[query]=state:open"
+        i.fa.fa-fw.fa-exclamation-triangle>
+        | Open
+      a href=~p"/admin/reports?rq[query]=state:in_progress"
+        i.fa.fa-fw.fa-clipboard>
+        | In Progress
+      a href=~p"/admin/reports?rq[query]=state:closed"
+        i.fa.fa-fw.fa-check>
+        | Closed
   .block__content
     = if not is_nil(@reports) and Enum.any?(@reports) do
       = render PhilomenaWeb.Admin.ReportView, "_reports.html", reports: @reports, conn: @conn

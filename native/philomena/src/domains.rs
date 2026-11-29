@@ -1,9 +1,8 @@
 use std::collections::BTreeSet;
 use std::env;
-
-use http::Uri;
-use regex::Regex;
 use std::sync::LazyLock;
+
+use url::{Position, Url};
 
 pub type DomainSet = BTreeSet<String>;
 
@@ -19,17 +18,20 @@ pub fn get() -> &'static Option<DomainSet> {
     &DOMAINS
 }
 
-pub fn try_relativize(domains: &DomainSet, url: &str) -> Option<String> {
-    let uri = url.parse::<Uri>().ok()?;
+fn try_relativize(domains: &DomainSet, url: &str) -> Option<String> {
+    let parsed = Url::parse(url).ok()?;
 
-    if let Some(a) = uri.authority()
-        && domains.contains(a.host())
-        && let Ok(re) = Regex::new(&format!(r#"^http(s)?://({})"#, regex::escape(a.host())))
+    if matches!(parsed.scheme(), "http" | "https")
+        && parsed.host_str().is_some_and(|host| domains.contains(host))
     {
-        return Some(re.replace(url, "").into());
+        return match &parsed[Position::BeforePath..] {
+            relative if relative.starts_with("//") => None,
+            "" => Some("/".into()),
+            relative => Some(relative.into()),
+        };
     }
 
-    Some(url.into())
+    None
 }
 
 pub fn relativize(domains: &DomainSet, url: &str) -> String {
