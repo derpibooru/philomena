@@ -6,7 +6,8 @@ defmodule PhilomenaProxy.Scrapers.Tumblr do
 
   @behaviour Scraper
 
-  @url_regex ~r|\Ahttps?://(?:.*)/(?:image\|post)/(\d+)(?:\z\|[/?#])|
+  @old_url_regex ~r|\Ahttps?://(?:.*)/(?:image\|post)/(\d+)(?:\z\|[/?#])|
+  @new_url_regex ~r|\Ahttps?://(?:www\.)?tumblr\.com/([^\\]*)/(\d+)(?:\z\|[/?#])|
   # Captures the path segments shared by every size of one image, then the width.
   @media_regex ~r|https?://(?:\d+\.)?media\.tumblr\.com/([a-f\d]+/[a-f\d]+-[a-f\d]+)/s(\d+)x\d+/[a-f\d]+\.(?:png\|jpe?g\|gif)|i
   @size_regex ~r|_(\d+)(\..+)\z|
@@ -23,15 +24,16 @@ defmodule PhilomenaProxy.Scrapers.Tumblr do
 
   @spec can_handle?(URI.t(), String.t()) :: true | false
   def can_handle?(uri, url) do
-    String.match?(url, @url_regex) and tumblr_domain?(uri.host)
+    String.match?(url, @new_url_regex) or
+      (String.match?(url, @old_url_regex) and tumblr_domain?(uri.host))
   end
 
   @spec scrape(URI.t(), Scrapers.url()) :: Scrapers.scrape_result() | nil
   def scrape(uri, url) do
-    [post_id] = Regex.run(@url_regex, url, capture: :all_but_first)
+    {blog, post_id} = get_blog_and_post_id(uri, url)
 
     api_url =
-      "https://api.tumblr.com/v2/blog/#{uri.host}/posts/photo?id=#{post_id}&api_key=#{tumblr_api_key()}"
+      "https://api.tumblr.com/v2/blog/#{blog}/posts/photo?id=#{post_id}&api_key=#{tumblr_api_key()}"
 
     with {:ok, %{body: body, status: 200}} <- PhilomenaProxy.Http.get(api_url),
          {:ok, response} <- JSON.decode(body),
@@ -121,6 +123,17 @@ defmodule PhilomenaProxy.Scrapers.Tumblr do
 
       _ ->
         false
+    end
+  end
+
+  defp get_blog_and_post_id(%URI{} = uri, url) do
+    case Regex.run(@new_url_regex, url, capture: :all_but_first) do
+      [blog, post_id] ->
+        {blog, post_id}
+
+      _ ->
+        [post_id] = Regex.run(@old_url_regex, url, capture: :all_but_first)
+        {uri.host, post_id}
     end
   end
 
