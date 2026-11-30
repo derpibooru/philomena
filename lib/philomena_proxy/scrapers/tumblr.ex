@@ -33,16 +33,15 @@ defmodule PhilomenaProxy.Scrapers.Tumblr do
     api_url =
       "https://api.tumblr.com/v2/blog/#{uri.host}/posts/photo?id=#{post_id}&api_key=#{tumblr_api_key()}"
 
-    PhilomenaProxy.Http.get(api_url)
-    |> json!()
-    |> process_response!()
+    with {:ok, %{body: body, status: 200}} <- PhilomenaProxy.Http.get(api_url),
+         {:ok, response} <- JSON.decode(body),
+         %{"response" => %{"posts" => [post | _rest]}} <- response do
+      process_post(post)
+    else
+      _ ->
+        nil
+    end
   end
-
-  defp json!({:ok, %{body: body, status: 200}}),
-    do: JSON.decode!(body)
-
-  defp process_response!(%{"response" => %{"posts" => [post | _rest]}}),
-    do: process_post(post)
 
   defp process_post(%{"type" => "photo"} = post) do
     images =
