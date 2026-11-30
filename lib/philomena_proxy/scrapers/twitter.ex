@@ -18,24 +18,30 @@ defmodule PhilomenaProxy.Scrapers.Twitter do
     [user, status_id] = Regex.run(@url_regex, url, capture: :all_but_first)
 
     api_url = "https://api.fxtwitter.com/#{user}/status/#{status_id}"
-    {:ok, %{status: 200, body: body}} = PhilomenaProxy.Http.get(api_url)
 
-    json = JSON.decode!(body)
-    tweet = json["tweet"]
+    with {:ok, %{status: 200, body: body}} <- PhilomenaProxy.Http.get(api_url),
+         {:ok, response} <- JSON.decode(body),
+         {:ok, tweet} <- Map.fetch(response, "tweet") do
+      images = get_in(tweet["media"]["photos"]) || []
+      author_name = get_in(tweet["author"]["screen_name"])
 
-    images =
-      Enum.map(tweet["media"]["photos"], fn p ->
-        %{
-          url: p["url"],
-          camo_url: PhilomenaProxy.Camo.image_url(p["url"])
-        }
-      end)
+      images =
+        Enum.map(images, fn image ->
+          %{
+            url: image["url"],
+            camo_url: PhilomenaProxy.Camo.image_url(image["url"])
+          }
+        end)
 
-    %{
-      source_url: tweet["url"],
-      author_name: tweet["author"]["screen_name"],
-      description: tweet["text"],
-      images: images
-    }
+      %{
+        source_url: tweet["url"],
+        author_name: author_name,
+        description: tweet["text"],
+        images: images
+      }
+    else
+      _ ->
+        nil
+    end
   end
 end
