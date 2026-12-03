@@ -7,17 +7,9 @@ RUN apt update \
        libmp3lame-dev libvorbis-dev libwebp-dev libjxl-dev nasm wget
 
 ADD https://api.github.com/repos/philomena-dev/FFmpeg/git/refs/heads/release/9.1 /tmp/ffmpeg_version.json
-ADD https://api.github.com/repos/philomena-dev/cli_intensities/git/refs/heads/master /tmp/cli_intensities_version.json
-ADD https://api.github.com/repos/philomena-dev/mediatools/git/refs/heads/master /tmp/mediatools_version.json
-
-RUN wget -qO /tmp/FFmpeg.tar.gz https://github.com/philomena-dev/FFmpeg/archive/refs/heads/release/9.1.tar.gz \
-    && wget -qO /tmp/cli_intensities.tar.gz https://github.com/philomena-dev/cli_intensities/archive/refs/heads/master.tar.gz \
-    && wget -qO /tmp/mediatools.tar.gz https://github.com/philomena-dev/mediatools/archive/refs/heads/master.tar.gz
-
 RUN cd /tmp \
+    && wget -qO /tmp/FFmpeg.tar.gz https://github.com/philomena-dev/FFmpeg/archive/refs/heads/release/9.1.tar.gz \
     && tar -xf FFmpeg.tar.gz \
-    && tar -xf cli_intensities.tar.gz \
-    && tar -xf mediatools.tar.gz \
     && cd /tmp/FFmpeg-release-9.1 \
     && ./configure \
         --prefix=/usr \
@@ -54,10 +46,14 @@ RUN cd /tmp \
         --enable-muxer=apng,image2,gif,matroska,mp4,webp,webm \
         --enable-parser=aac,gif,h264,hevc,jpeg2000,jpegxl,mjpeg,opus,png,vorbis,vp8,vp9,webp \
         --enable-protocol=concat,data,file,subfile \
+    && make -j$(nproc) install
+
+COPY docker/mediaproc/cli_intensities /tmp/cli_intensities
+COPY docker/mediaproc/mediatools /tmp/mediatools
+
+RUN cd /tmp/cli_intensities \
     && make -j$(nproc) install \
-    && cd /tmp/cli_intensities-master \
-    && make -j$(nproc) install \
-    && cd /tmp/mediatools-master \
+    && cd /tmp/mediatools \
     && make -j$(nproc) install
 
 COPY native/philomena /tmp/philomena
