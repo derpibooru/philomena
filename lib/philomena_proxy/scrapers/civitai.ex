@@ -28,38 +28,33 @@ defmodule PhilomenaProxy.Scrapers.Civitai do
           "https://api.civitai.com/v1/images?imageId=#{image_id}&nsfw=X"
       end
 
-    {:ok, %{status: 200, body: body}} = PhilomenaProxy.Http.get(api_url)
-
-    json = JSON.decode!(body)
-
-    case json["items"] do
-      [] ->
-        %{
-          source_url: url,
-          author_name: "",
-          description: "",
-          images: []
-        }
-
-      items ->
-        username = hd(items)["username"]
-
-        images =
-          Enum.map(items, fn item ->
-            image_url = item["url"]
-
-            %{
-              url: String.replace(image_url, @url_regex, "\\1/original=true"),
-              camo_url: PhilomenaProxy.Camo.image_url(image_url)
-            }
-          end)
-
-        %{
-          source_url: url,
-          author_name: username,
-          description: "",
-          images: images
-        }
+    with {:ok, %{status: 200, body: body}} <- PhilomenaProxy.Http.get(api_url),
+         {:ok, response} <- JSON.decode(body),
+         {:ok, items} when items != [] <- Map.fetch(response, "items") do
+      %{
+        source_url: url,
+        description: nil,
+        author_name: extract_username(items),
+        images: extract_images(items)
+      }
+    else
+      _ ->
+        nil
     end
+  end
+
+  defp extract_images(items) do
+    Enum.map(items, fn item ->
+      image_url = item["url"]
+
+      %{
+        url: String.replace(image_url, @url_regex, "\\1/original=true"),
+        camo_url: PhilomenaProxy.Camo.image_url(image_url)
+      }
+    end)
+  end
+
+  defp extract_username(items) do
+    Enum.find_value(items, & &1["username"])
   end
 end

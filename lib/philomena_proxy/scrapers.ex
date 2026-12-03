@@ -23,8 +23,6 @@ defmodule PhilomenaProxy.Scrapers do
   @scrapers [
     PhilomenaProxy.Scrapers.Bluesky,
     PhilomenaProxy.Scrapers.Civitai,
-    PhilomenaProxy.Scrapers.Deviantart,
-    PhilomenaProxy.Scrapers.Pillowfort,
     PhilomenaProxy.Scrapers.Twitter,
     PhilomenaProxy.Scrapers.Tumblr,
     PhilomenaProxy.Scrapers.Raw
