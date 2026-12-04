@@ -59,4 +59,52 @@ defmodule PhilomenaWeb.Admin.Report.CloseControllerTest do
       assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "Couldn't find"
     end
   end
+
+  describe "DELETE /admin/reports/:report_id/close authorization" do
+    setup :report_fixture!
+
+    test "redirects anonymous users to login", %{conn: conn, report: report} do
+      conn = delete(conn, ~p"/admin/reports/#{report}/close")
+      assert redirected_to(conn) == ~p"/sessions/new"
+    end
+
+    test "rejects a regular user", %{conn: conn, report: report} do
+      %{conn: conn} = register_and_log_in_user(%{conn: conn})
+      conn = delete(conn, ~p"/admin/reports/#{report}/close")
+      assert redirected_to(conn) == "/"
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) == "You can't access that page."
+    end
+  end
+
+  describe "DELETE /admin/reports/:report_id/close" do
+    setup [:register_and_log_in_moderator, :report_fixture!]
+
+    test "reopens a closed report", %{conn: conn, report: report, user: moderator} do
+      {:ok, _} =
+        Philomena.Reports.create_report_close(
+          Philomena.AttributionFixtures.actor(moderator),
+          report.id
+        )
+
+      conn = delete(conn, ~p"/admin/reports/#{report}/close")
+      assert redirected_to(conn) == ~p"/admin/reports"
+      assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "reopened"
+      assert %Report{open: true, state: "open", admin_id: nil} = Repo.get!(Report, report.id)
+    end
+
+    test "rejects an open report", %{conn: conn, report: report} do
+      conn = delete(conn, ~p"/admin/reports/#{report}/close")
+      assert redirected_to(conn) == ~p"/admin/reports/#{report}"
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "Failed to reopen"
+      assert Repo.get!(Report, report.id).open
+    end
+
+    test "redirects for invalid and unknown ids", %{conn: conn} do
+      for id <- ["not-an-integer", "0"] do
+        response = delete(conn, ~p"/admin/reports/#{id}/close")
+        assert redirected_to(response) == "/"
+        assert Phoenix.Flash.get(response.assigns.flash, :error) =~ "Couldn't find"
+      end
+    end
+  end
 end

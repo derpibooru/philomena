@@ -21,4 +21,21 @@ defmodule PhilomenaWeb.Admin.Report.CloseController do
         error
     end
   end
+
+  def delete(conn, %{"report_id" => report_id}) do
+    case Reports.delete_report_close(conn.assigns.actor, report_id) do
+      {:ok, _report} ->
+        conn
+        |> put_flash(:info, "Successfully reopened report")
+        |> redirect(to: ~p"/admin/reports")
+
+      {:error, %Ecto.Changeset{data: report}} ->
+        conn
+        |> put_flash(:error, "Failed to reopen report")
+        |> redirect(to: ~p"/admin/reports/#{report}")
+
+      error ->
+        error
+    end
+  end
 end

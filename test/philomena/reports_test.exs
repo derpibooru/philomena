@@ -418,13 +418,33 @@ defmodule Philomena.ReportsTest do
       assert changeset.errors[:state]
     end
 
+    test "reopen clears the closing moderator and logs the transition", %{report: report} do
+      moderator = moderator_user_fixture()
+      actor = actor(moderator)
+      assert {:ok, _} = Reports.create_report_close(actor, report.id)
+      assert {:ok, reopened} = Reports.delete_report_close(actor, report.id)
+      assert reopened.open
+      assert reopened.state == "open"
+      assert is_nil(reopened.admin_id)
+      assert Repo.get!(Report, report.id).state == "open"
+
+      log = Repo.get_by!(ModerationLog, type: "Report.Close:delete")
+      assert log.user_id == moderator.id
+      assert log.subject_path == "/admin/reports/#{report.id}"
+
+      assert {:error, changeset} = Reports.delete_report_close(actor, report.id)
+      assert changeset.errors[:state] == {"must be closed", []}
+      assert Repo.aggregate(ModerationLog, :count) == 2
+    end
+
     test "each action has a distinct authorization and stable ID contract", %{report: report} do
       user = actor(confirmed_user_fixture())
 
       for action <- [
             &Reports.create_report_claim/2,
             &Reports.delete_report_claim/2,
-            &Reports.create_report_close/2
+            &Reports.create_report_close/2,
+            &Reports.delete_report_close/2
           ] do
         assert action.(user, report.id) == {:error, :unauthorized}
         assert action.(actor(moderator_user_fixture()), "not-an-id") == {:error, :not_found}

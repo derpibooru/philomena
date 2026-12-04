@@ -111,11 +111,27 @@ defmodule Philomena.Reports.Report do
     |> put_change(:state, "closed")
   end
 
+  def reopen_changeset(report) do
+    change(report)
+    |> validate_closed()
+    |> put_change(:admin_id, nil)
+    |> put_change(:open, true)
+    |> put_change(:state, "open")
+  end
+
   defp validate_open(changeset) do
     if get_field(changeset, :open) do
       changeset
     else
       add_error(changeset, :state, "must be open")
+    end
+  end
+
+  defp validate_closed(changeset) do
+    if get_field(changeset, :open) do
+      add_error(changeset, :state, "must be closed")
+    else
+      changeset
     end
   end
 

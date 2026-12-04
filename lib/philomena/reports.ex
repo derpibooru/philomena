@@ -597,6 +597,52 @@ defmodule Philomena.Reports do
   end
 
   @doc """
+  Reopens a report on behalf of the acting staff member.
+
+  The report is locked and authorized with `:reopen`.
+
+  ## Examples
+
+      iex> delete_report_close(moderator, "1")
+      {:ok, %Report{state: "open", open: true}}
+
+  """
+  @spec delete_report_close(Actor.t(), Loader.integer_id()) ::
+          {:ok, Report.t()} | {:error, :not_found | :unauthorized | Ecto.Changeset.t()}
+  def delete_report_close(%Actor{} = actor, report_id) do
+    with {:ok, report_id} <- Loader.parse_id(report_id) do
+      Multi.new()
+      |> put_lock_report(actor, :reopen, report_id)
+      |> Multi.update(:report, fn %{locked_report: report} ->
+        Report.reopen_changeset(report)
+      end)
+      |> put_reindex_report()
+      |> ModerationLogs.put_log(
+        :moderation_log,
+        actor,
+        fn %{report: report} ->
+          {
+            "Report.Close:delete",
+            Paths.admin_report_path(report.id),
+            "Reopened report"
+          }
+        end
+      )
+      |> Multi.transact()
+      |> case do
+        {:ok, %{report: %Report{} = report}} ->
+          {:ok, report}
+
+        {:error, :report, %Ecto.Changeset{} = changeset, _changes} ->
+          {:error, changeset}
+
+        error ->
+          map_lock_errors(error)
+      end
+    end
+  end
+
+  @doc """
   Adds a bulk close of reports for one already loaded target to `multi`.
 
   This is an internal composition API for owning contexts that delete or

@@ -289,6 +289,16 @@ defmodule Philomena.BackgroundJobsTest do
   end
 
   describe "report jobs" do
+    test "reopening a report enqueues its id after commit" do
+      report = Philomena.ReportsFixtures.report_fixture(image_id: image_fixture().id)
+      moderator = actor(moderator_user_fixture())
+      assert {:ok, _} = Reports.create_report_close(moderator, report.id)
+      spy(Exq)
+
+      assert {:ok, _} = Reports.delete_report_close(moderator, report.id)
+      assert_enqueued("indexing", Philomena.IndexWorker, ["Reports", "id", [report.id]])
+    end
+
     test "closing a report enqueues its id after commit" do
       image = image_fixture()
       reporter = confirmed_user_fixture()

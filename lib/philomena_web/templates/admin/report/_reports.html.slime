@@ -57,4 +57,8 @@ table.table
               => link "Release", to: ~p"/admin/reports/#{report}/claim", data: [method: "delete"]
 
             ' &bull;
-            => link "Close", to: ~p"/admin/reports/#{report}/close", data: [method: "post", confirm: "Are you really, really sure?"]
+            => link "Close", to: ~p"/admin/reports/#{report}/close", data: [method: "post"]
+
+          - else
+            ' &bull;
+            => link "Reopen", to: ~p"/admin/reports/#{report}/close", data: [method: "delete"]
