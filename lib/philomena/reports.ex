@@ -112,8 +112,13 @@ defmodule Philomena.Reports do
   end
 
   defp put_lock_report(%Multi{} = multi, %Actor{} = actor, action, report_id) do
+    query =
+      @default_preloads
+      |> report_query()
+      |> where(id: ^report_id)
+
     multi
-    |> Multi.lock_one(:locked_report, where(Report, id: ^report_id))
+    |> Multi.lock_one(:locked_report, query)
     |> Multi.run(:authorize, fn _repo, %{locked_report: report} ->
       with :ok <- authorize(actor, action, report) do
         {:ok, nil}
@@ -493,7 +498,7 @@ defmodule Philomena.Reports do
       |> Multi.transact()
       |> case do
         {:ok, %{report: %Report{} = report}} ->
-          {:ok, report}
+          {:ok, Repo.preload(report, [:admin], force: true)}
 
         {:error, :report, %Ecto.Changeset{} = changeset, _changes} ->
           {:error, changeset}
@@ -539,7 +544,7 @@ defmodule Philomena.Reports do
       |> Multi.transact()
       |> case do
         {:ok, %{report: %Report{} = report}} ->
-          {:ok, report}
+          {:ok, Repo.preload(report, [:admin], force: true)}
 
         {:error, :report, %Ecto.Changeset{} = changeset, _changes} ->
           {:error, changeset}
@@ -585,7 +590,53 @@ defmodule Philomena.Reports do
       |> Multi.transact()
       |> case do
         {:ok, %{report: %Report{} = report}} ->
-          {:ok, report}
+          {:ok, Repo.preload(report, [:admin], force: true)}
+
+        {:error, :report, %Ecto.Changeset{} = changeset, _changes} ->
+          {:error, changeset}
+
+        error ->
+          map_lock_errors(error)
+      end
+    end
+  end
+
+  @doc """
+  Reopens a report on behalf of the acting staff member.
+
+  The report is locked and authorized with `:reopen`.
+
+  ## Examples
+
+      iex> delete_report_close(moderator, "1")
+      {:ok, %Report{state: "open", open: true}}
+
+  """
+  @spec delete_report_close(Actor.t(), Loader.integer_id()) ::
+          {:ok, Report.t()} | {:error, :not_found | :unauthorized | Ecto.Changeset.t()}
+  def delete_report_close(%Actor{} = actor, report_id) do
+    with {:ok, report_id} <- Loader.parse_id(report_id) do
+      Multi.new()
+      |> put_lock_report(actor, :reopen, report_id)
+      |> Multi.update(:report, fn %{locked_report: report} ->
+        Report.reopen_changeset(report)
+      end)
+      |> put_reindex_report()
+      |> ModerationLogs.put_log(
+        :moderation_log,
+        actor,
+        fn %{report: report} ->
+          {
+            "Report.Close:delete",
+            Paths.admin_report_path(report.id),
+            "Reopened report"
+          }
+        end
+      )
+      |> Multi.transact()
+      |> case do
+        {:ok, %{report: %Report{} = report}} ->
+          {:ok, Repo.preload(report, [:admin], force: true)}
 
         {:error, :report, %Ecto.Changeset{} = changeset, _changes} ->
           {:error, changeset}
