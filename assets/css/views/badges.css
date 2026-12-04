@@ -12,3 +12,10 @@
 .badges > .badge > img {
   max-width: unset;
 }
+
+.badges__overflow {
+  display: grid;
+  background: var(--block-header-color);
+  grid-template: 18px auto / repeat(10, 1fr);
+  padding: 4px;
+}
