@@ -168,7 +168,7 @@ defimpl Canada.Can, for: Philomena.Users.User do
   def can?(%User{role: "moderator"}, :index, Report), do: true
 
   def can?(%User{role: "moderator"}, action, %Report{})
-      when action in [:show, :claim, :unclaim, :close],
+      when action in [:show, :claim, :unclaim, :close, :reopen],
       do: true
 
   def can?(%User{role: role}, :bypass_submission_limit, Report)

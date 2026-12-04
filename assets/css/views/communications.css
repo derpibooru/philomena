@@ -16,7 +16,7 @@ td.table--communication-list__options {
 }
 
 .communication__body {
-  overflow: hidden;
+  min-width: 0;
 }
 
 span.communication__body__sender-name {

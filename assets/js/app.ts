@@ -14,6 +14,7 @@ import { setupBurgerMenu } from './burger';
 import { bindCaptchaLinks } from './captcha';
 import { setupComments } from './comment';
 import { setupDupeReports } from './duplicate-reports';
+import { setupReports } from './reports';
 import { setSesCookie } from './fp';
 import { setupGalleryEditing } from './galleries';
 import { initImagesClientside } from './imagesclientside';
@@ -46,6 +47,7 @@ whenReady(
   initImagesClientside,
   setupComments,
   setupDupeReports,
+  setupReports,
   setSesCookie,
   setupGalleryEditing,
   bindImageTarget,

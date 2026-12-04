@@ -1,6 +1,11 @@
 **
 !docker/mediaproc/Dockerfile
+!docker/mediaproc/cli_intensities
+!docker/mediaproc/mediatools
 !docker/mediaproc/policy.xml
 !docker/mediaproc/safe-rsvg-convert
 !native/philomena
+docker/mediaproc/cli_intensities/*.o
+docker/mediaproc/cli_intensities/image-intensities
+docker/mediaproc/mediatools/build/*
 native/philomena/target
