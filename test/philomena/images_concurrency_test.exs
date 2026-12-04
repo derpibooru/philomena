@@ -106,6 +106,38 @@ defmodule Philomena.ImagesConcurrencyTest do
     apply(Images, action, [actor, image_id])
   end
 
+  test "concurrent vote creation and tamper deletion preserve counters" do
+    image = image_fixture()
+    user = confirmed_user_fixture()
+    actor = actor(user, ip: random_ip())
+    admin = actor(admin_user_fixture())
+
+    create_interaction = fn -> create_interaction(:create_image_vote, actor, image.id) end
+
+    assert {:ok, %Image{}} = create_interaction.()
+
+    for _ <- 1..20 do
+      results =
+        concurrently([
+          create_interaction,
+          fn -> Images.delete_user_vote(admin, image.id, user.id) end
+        ])
+
+      assert Enum.all?(results, &match?({:ok, %Image{}}, &1))
+    end
+
+    upvotes =
+      Repo.aggregate(from(v in ImageVote, where: v.image_id == ^image.id and v.up), :count)
+
+    downvotes =
+      Repo.aggregate(from(v in ImageVote, where: v.image_id == ^image.id and not v.up), :count)
+
+    image = Repo.reload!(image)
+    assert image.upvotes_count == upvotes
+    assert image.downvotes_count == downvotes
+    assert image.score == upvotes - downvotes
+  end
+
   test "concurrent approvals transition once and increment uploader statistics once" do
     uploader = confirmed_user_fixture()
     moderator = moderator_user_fixture()

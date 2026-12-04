@@ -2231,6 +2231,7 @@ defmodule Philomena.Images do
          {:ok, image} <- load_image_member(actor, :tamper, image_id),
          {:ok, user} <- Loader.fetch(User, user_id) do
       Multi.new()
+      |> Multi.lock_one(:locked_image, where(Image, id: ^image.id))
       |> ImageVotes.delete_vote_for_loaded_image(image, user)
       |> ModerationLogs.put_log(:moderation_log, actor, fn changes ->
         vote_type = deleted_vote_type(changes)
