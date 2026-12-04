@@ -1,15 +1,16 @@
 .badge {
   display: inline-block;
   line-height: 16px;
-  margin: 0 1px;
 }
 
 .badges {
-  display: inline-block;
+  display: inline-flex;
   padding: 0 4px;
+  gap: 1px;
 }
 
-.badges > .badge > img {
+.badges > .badge > img,
+.badges__overflow > .badge > img {
   max-width: unset;
 }
 
@@ -19,7 +20,8 @@
   grid-template-columns: repeat(auto-fit, 18px);
   grid-auto-rows: 18px;
   padding: 4px;
+  gap: 1px;
 
-  /* 10 grid elements + padding */
-  max-width: calc(10 * 18px + 2 * 4px);
+  /* 10 grid elements + 9 gaps + width padding */
+  max-width: calc(10 * 18px + 9 * 1px + 2 * 4px);
 }
