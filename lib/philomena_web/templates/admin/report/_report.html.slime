@@ -38,15 +38,15 @@ tr class="report-#{@report.id}"
 
       = if is_nil(@report.admin) and not current?(@report.admin, @conn.assigns.current_user) do
         ' &bull;
-        => link "Claim", to: ~p"/admin/reports/#{@report}/claim", data: [method: "post"]
+        => link "Claim", to: ~p"/admin/reports/#{@report}/claim?inline", class: "js-report-transition", data: [method: "post", remote: "true"]
 
       = if current?(@report.admin, @conn.assigns.current_user) do
         ' &bull;
-        => link "Release", to: ~p"/admin/reports/#{@report}/claim", data: [method: "delete"]
+        => link "Release", to: ~p"/admin/reports/#{@report}/claim?inline", class: "js-report-transition", data: [method: "delete", remote: "true"]
 
       ' &bull;
-      => link "Close", to: ~p"/admin/reports/#{@report}/close", data: [method: "post"]
+      => link "Close", to: ~p"/admin/reports/#{@report}/close?inline", class: "js-report-transition", data: [method: "post", remote: "true"]
 
     - else
       ' &bull;
-      => link "Reopen", to: ~p"/admin/reports/#{@report}/close", data: [method: "delete"]
+      => link "Reopen", to: ~p"/admin/reports/#{@report}/close?inline", class: "js-report-transition", data: [method: "delete", remote: "true"]

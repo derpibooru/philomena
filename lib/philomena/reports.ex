@@ -112,8 +112,13 @@ defmodule Philomena.Reports do
   end
 
   defp put_lock_report(%Multi{} = multi, %Actor{} = actor, action, report_id) do
+    query =
+      @default_preloads
+      |> report_query()
+      |> where(id: ^report_id)
+
     multi
-    |> Multi.lock_one(:locked_report, where(Report, id: ^report_id))
+    |> Multi.lock_one(:locked_report, query)
     |> Multi.run(:authorize, fn _repo, %{locked_report: report} ->
       with :ok <- authorize(actor, action, report) do
         {:ok, nil}
@@ -493,7 +498,7 @@ defmodule Philomena.Reports do
       |> Multi.transact()
       |> case do
         {:ok, %{report: %Report{} = report}} ->
-          {:ok, report}
+          {:ok, Repo.preload(report, [:admin], force: true)}
 
         {:error, :report, %Ecto.Changeset{} = changeset, _changes} ->
           {:error, changeset}
@@ -539,7 +544,7 @@ defmodule Philomena.Reports do
       |> Multi.transact()
       |> case do
         {:ok, %{report: %Report{} = report}} ->
-          {:ok, report}
+          {:ok, Repo.preload(report, [:admin], force: true)}
 
         {:error, :report, %Ecto.Changeset{} = changeset, _changes} ->
           {:error, changeset}
@@ -585,7 +590,7 @@ defmodule Philomena.Reports do
       |> Multi.transact()
       |> case do
         {:ok, %{report: %Report{} = report}} ->
-          {:ok, report}
+          {:ok, Repo.preload(report, [:admin], force: true)}
 
         {:error, :report, %Ecto.Changeset{} = changeset, _changes} ->
           {:error, changeset}
@@ -631,7 +636,7 @@ defmodule Philomena.Reports do
       |> Multi.transact()
       |> case do
         {:ok, %{report: %Report{} = report}} ->
-          {:ok, report}
+          {:ok, Repo.preload(report, [:admin], force: true)}
 
         {:error, :report, %Ecto.Changeset{} = changeset, _changes} ->
           {:error, changeset}

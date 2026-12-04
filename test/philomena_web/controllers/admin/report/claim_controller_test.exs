@@ -32,6 +32,18 @@ defmodule PhilomenaWeb.Admin.Report.ClaimControllerTest do
   describe "POST /admin/reports/:report_id/claim (create)" do
     setup [:register_and_log_in_moderator, :report_fixture!]
 
+    test "renders updated rows for inline claim and release", %{conn: conn, report: report} do
+      conn = post(conn, ~p"/admin/reports/#{report}/claim?inline")
+      response = html_response(conn, 200)
+      assert response =~ "report-#{report.id}"
+      assert response =~ "Release"
+
+      conn = delete(conn, ~p"/admin/reports/#{report}/claim?inline")
+      response = html_response(conn, 200)
+      assert response =~ "report-#{report.id}"
+      assert response =~ "Claim"
+    end
+
     test "claims the report for the moderator", %{conn: conn, report: report, user: mod} do
       conn = post(conn, ~p"/admin/reports/#{report}/claim")
       assert redirected_to(conn) == ~p"/admin/reports"
@@ -45,6 +57,13 @@ defmodule PhilomenaWeb.Admin.Report.ClaimControllerTest do
 
   describe "POST /admin/reports/:report_id/claim (create) failure paths" do
     setup [:register_and_log_in_moderator]
+
+    test "returns an error for an invalid inline transition", %{conn: conn} do
+      report = report_fixture!(nil).report
+      conn = delete(conn, ~p"/admin/reports/#{report}/claim?inline")
+      assert redirected_to(conn) == ~p"/admin/reports/#{report}"
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "Report was not claimed"
+    end
 
     test "redirects for an unknown report id", %{conn: conn} do
       conn = post(conn, ~p"/admin/reports/#{0}/claim")

@@ -32,6 +32,16 @@ defmodule PhilomenaWeb.Admin.Report.CloseControllerTest do
   describe "POST /admin/reports/:report_id/close (create)" do
     setup [:register_and_log_in_moderator, :report_fixture!]
 
+    test "renders updated rows for inline close and reopen", %{conn: conn, report: report} do
+      closed = post(conn, ~p"/admin/reports/#{report}/close?inline")
+      assert html_response(closed, 200) =~ "report-#{report.id}"
+      assert closed.resp_body =~ "Reopen"
+
+      reopened = delete(conn, ~p"/admin/reports/#{report}/close?inline")
+      assert html_response(reopened, 200) =~ "report-#{report.id}"
+      assert reopened.resp_body =~ "Close"
+    end
+
     test "closes the report and redirects to the index", %{conn: conn, report: report, user: mod} do
       conn = post(conn, ~p"/admin/reports/#{report}/close")
       assert redirected_to(conn) == ~p"/admin/reports"
@@ -46,6 +56,13 @@ defmodule PhilomenaWeb.Admin.Report.CloseControllerTest do
 
   describe "POST /admin/reports/:report_id/close (create) failure paths" do
     setup [:register_and_log_in_moderator]
+
+    test "returns an error for an invalid inline transition", %{conn: conn} do
+      report = report_fixture!(nil).report
+      conn = delete(conn, ~p"/admin/reports/#{report}/close?inline")
+      assert redirected_to(conn) == ~p"/admin/reports/#{report}"
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "Failed to reopen report"
+    end
 
     test "redirects for an unknown report id", %{conn: conn} do
       conn = post(conn, ~p"/admin/reports/#{0}/close")
