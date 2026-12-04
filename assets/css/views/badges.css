@@ -16,6 +16,10 @@
 .badges__overflow {
   display: grid;
   background: var(--block-header-color);
-  grid-template: 18px auto / repeat(10, 1fr);
+  grid-template-columns: repeat(auto-fit, 18px);
+  grid-auto-rows: 18px;
   padding: 4px;
+
+  /* 10 grid elements + padding */
+  max-width: calc(10 * 18px + 2 * 4px);
 }
