@@ -15,6 +15,10 @@ td.table--communication-list__options {
   border: 1px solid var(--input-border-active);
 }
 
+.communication__body {
+  min-width: 0;
+}
+
 span.communication__body__sender-name {
   font-size: 15px;
   font-weight: bold;
