@@ -3,6 +3,9 @@ defmodule Philomena.ImagesConcurrencyTest do
 
   alias Philomena.Images
   alias Philomena.Images.Image
+  alias Philomena.ImageFaves.ImageFave
+  alias Philomena.ImageHides.ImageHide
+  alias Philomena.ImageVotes.ImageVote
   alias Philomena.ModerationLogs.ModerationLog
   alias Philomena.Repo
   alias Philomena.SourceChanges.SourceChange
@@ -52,6 +55,87 @@ defmodule Philomena.ImagesConcurrencyTest do
       assert Repo.reload!(user).image_faves_count == faves
       assert Repo.reload!(user).image_votes_count == upvotes + downvotes
     end
+  end
+
+  for {name, create, delete} <- [
+        {:fave, :create_image_fave, :delete_image_fave},
+        {:vote, :create_image_vote, :delete_image_vote},
+        {:hide, :create_image_user_hide, :delete_image_user_hide}
+      ] do
+    test "concurrent #{name} creation and deletion preserve interaction counters" do
+      image = image_fixture()
+      user = confirmed_user_fixture()
+      actor = actor(user, ip: random_ip())
+      create = unquote(create)
+      delete = unquote(delete)
+
+      create_interaction = fn -> create_interaction(create, actor, image.id) end
+
+      assert {:ok, %Image{}} = create_interaction.()
+
+      for _ <- 1..20 do
+        results =
+          concurrently([create_interaction, fn -> apply(Images, delete, [actor, image.id]) end])
+
+        assert Enum.all?(results, &match?({:ok, %Image{}}, &1))
+      end
+
+      image = Repo.reload!(image)
+      faves = Repo.aggregate(from(f in ImageFave, where: f.image_id == ^image.id), :count)
+      hides = Repo.aggregate(from(h in ImageHide, where: h.image_id == ^image.id), :count)
+
+      upvotes =
+        Repo.aggregate(from(v in ImageVote, where: v.image_id == ^image.id and v.up), :count)
+
+      downvotes =
+        Repo.aggregate(from(v in ImageVote, where: v.image_id == ^image.id and not v.up), :count)
+
+      assert image.faves_count == faves
+      assert image.hides_count == hides
+      assert image.upvotes_count == upvotes
+      assert image.downvotes_count == downvotes
+      assert image.score == upvotes - downvotes
+    end
+  end
+
+  defp create_interaction(:create_image_vote, actor, image_id) do
+    Images.create_image_vote(actor, image_id, %{up: true})
+  end
+
+  defp create_interaction(action, actor, image_id) do
+    apply(Images, action, [actor, image_id])
+  end
+
+  test "concurrent vote creation and tamper deletion preserve counters" do
+    image = image_fixture()
+    user = confirmed_user_fixture()
+    actor = actor(user, ip: random_ip())
+    admin = actor(admin_user_fixture())
+
+    create_interaction = fn -> create_interaction(:create_image_vote, actor, image.id) end
+
+    assert {:ok, %Image{}} = create_interaction.()
+
+    for _ <- 1..20 do
+      results =
+        concurrently([
+          create_interaction,
+          fn -> Images.delete_user_vote(admin, image.id, user.id) end
+        ])
+
+      assert Enum.all?(results, &match?({:ok, %Image{}}, &1))
+    end
+
+    upvotes =
+      Repo.aggregate(from(v in ImageVote, where: v.image_id == ^image.id and v.up), :count)
+
+    downvotes =
+      Repo.aggregate(from(v in ImageVote, where: v.image_id == ^image.id and not v.up), :count)
+
+    image = Repo.reload!(image)
+    assert image.upvotes_count == upvotes
+    assert image.downvotes_count == downvotes
+    assert image.score == upvotes - downvotes
   end
 
   test "concurrent approvals transition once and increment uploader statistics once" do

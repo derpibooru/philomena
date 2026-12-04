@@ -54,4 +54,7 @@ p
     - else
       => link "Claim", to: ~p"/admin/reports/#{@report}/claim", class: "button", data: [method: "post"]
 
+  - else
+    => link "Reopen", to: ~p"/admin/reports/#{@report}/close", class: "button", data: [method: "delete"]
+
 = link "Back", to: ~p"/admin/reports", class: "button button-link"

@@ -2231,6 +2231,7 @@ defmodule Philomena.Images do
          {:ok, image} <- load_image_member(actor, :tamper, image_id),
          {:ok, user} <- Loader.fetch(User, user_id) do
       Multi.new()
+      |> Multi.lock_one(:locked_image, where(Image, id: ^image.id))
       |> ImageVotes.delete_vote_for_loaded_image(image, user)
       |> ModerationLogs.put_log(:moderation_log, actor, fn changes ->
         vote_type = deleted_vote_type(changes)
@@ -3350,6 +3351,7 @@ defmodule Philomena.Images do
     with :ok <- verify_write_access(actor),
          {:ok, image} <- load_image_member(actor, :vote, image_id) do
       Multi.new()
+      |> Multi.lock_one(:locked_image, where(Image, id: ^image.id))
       |> ImageHides.delete_hide_for_loaded_image(image, actor.user)
       |> Multi.transact()
       |> case do
@@ -3415,6 +3417,7 @@ defmodule Philomena.Images do
            load_image_member(actor, :vote, image_id, [:sources, tags: :aliases]),
          :ok <- Filtering.verify_not_forced(actor, image) do
       Multi.new()
+      |> Multi.lock_one(:locked_image, where(Image, id: ^image.id))
       |> ImageFaves.delete_fave_for_loaded_image(image, user)
       |> Multi.transact()
       |> case do
@@ -3490,6 +3493,7 @@ defmodule Philomena.Images do
            load_image_member(actor, :vote, image_id, [:sources, tags: :aliases]),
          :ok <- Filtering.verify_not_forced(actor, image) do
       Multi.new()
+      |> Multi.lock_one(:locked_image, where(Image, id: ^image.id))
       |> ImageVotes.delete_vote_for_loaded_image(image, user)
       |> Multi.transact()
       |> case do

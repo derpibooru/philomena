@@ -352,7 +352,7 @@ defmodule PhilomenaWeb.Router do
     scope "/admin", Admin, as: :admin do
       resources "/reports", ReportController, only: [:index, :show] do
         resources "/claim", Report.ClaimController, only: [:create, :delete], singleton: true
-        resources "/close", Report.CloseController, only: [:create], singleton: true
+        resources "/close", Report.CloseController, only: [:create, :delete], singleton: true
       end
 
       resources "/approvals", ApprovalController, only: [:index]

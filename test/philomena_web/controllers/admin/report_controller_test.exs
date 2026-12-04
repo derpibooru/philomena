@@ -103,6 +103,24 @@ defmodule PhilomenaWeb.Admin.ReportControllerTest do
       response = html_response(conn, 200)
       assert response =~ report.reason
     end
+
+    test "offers reopen for closed reports", %{conn: conn, user: admin} do
+      report = open_report_fixture()
+
+      {:ok, _} =
+        Philomena.Reports.create_report_close(
+          Philomena.AttributionFixtures.actor(admin),
+          report.id
+        )
+
+      SearchHelpers.reindex_all!(Report)
+
+      response =
+        conn |> get(~p"/admin/reports?#{[rq: [query: "open:false"]]}") |> html_response(200)
+
+      assert response =~ "Reopen"
+      assert response =~ ~p"/admin/reports/#{report}/close"
+    end
   end
 
   describe "GET /admin/reports/:id (show) authorization" do
@@ -149,6 +167,22 @@ defmodule PhilomenaWeb.Admin.ReportControllerTest do
       assert response =~ reporter.name
       assert response =~ badge.title
     end
+  end
+
+  test "the show page offers reopen only for a closed report", %{conn: conn} do
+    %{conn: conn, user: moderator} = register_and_log_in_moderator(%{conn: conn})
+    report = open_report_fixture()
+    refute conn |> get(~p"/admin/reports/#{report}") |> html_response(200) =~ "Reopen"
+
+    {:ok, _} =
+      Philomena.Reports.create_report_close(
+        Philomena.AttributionFixtures.actor(moderator),
+        report.id
+      )
+
+    response = conn |> get(~p"/admin/reports/#{report}") |> html_response(200)
+    assert response =~ "Reopen"
+    assert response =~ ~p"/admin/reports/#{report}/close"
   end
 
   describe "orphaned report rendering" do

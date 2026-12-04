@@ -248,6 +248,7 @@
 [x] POST   /admin/reports/:report_id/claim                                  Admin.Report.ClaimController :create
 [x] DELETE /admin/reports/:report_id/claim                                  Admin.Report.ClaimController :delete
 [x] POST   /admin/reports/:report_id/close                                  Admin.Report.CloseController :create
+[x] DELETE /admin/reports/:report_id/close                                  Admin.Report.CloseController :delete
 [x] GET    /admin/approvals                                                 Admin.ApprovalController :index
 [x] GET    /admin/artist_links                                              Admin.ArtistLinkController :index
 [x] POST   /admin/artist_links/:artist_link_id/verification                 Admin.ArtistLink.VerificationController :create
