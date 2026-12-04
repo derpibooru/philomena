@@ -17,6 +17,11 @@ defmodule PhilomenaWeb.Admin.Report.CloseController do
         |> put_flash(:info, "Successfully closed report")
         |> redirect(to: ~p"/admin/reports")
 
+      {:error, %Ecto.Changeset{}} when is_map_key(params, "inline") ->
+        conn
+        |> put_flash(:error, "Failed to close report")
+        |> send_resp(:multiple_choices, "")
+
       {:error, %Ecto.Changeset{data: report}} ->
         conn
         |> put_flash(:error, "Failed to close report")
@@ -38,6 +43,11 @@ defmodule PhilomenaWeb.Admin.Report.CloseController do
         conn
         |> put_flash(:info, "Successfully reopened report")
         |> redirect(to: ~p"/admin/reports")
+
+      {:error, %Ecto.Changeset{}} when is_map_key(params, "inline") ->
+        conn
+        |> put_flash(:error, "Failed to reopen report")
+        |> send_resp(:multiple_choices, "")
 
       {:error, %Ecto.Changeset{data: report}} ->
         conn

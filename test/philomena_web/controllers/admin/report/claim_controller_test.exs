@@ -61,7 +61,7 @@ defmodule PhilomenaWeb.Admin.Report.ClaimControllerTest do
     test "returns an error for an invalid inline transition", %{conn: conn} do
       report = report_fixture!(nil).report
       conn = delete(conn, ~p"/admin/reports/#{report}/claim?inline")
-      assert redirected_to(conn) == ~p"/admin/reports/#{report}"
+      assert response(conn, :multiple_choices) == ""
       assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "Report was not claimed"
     end
 

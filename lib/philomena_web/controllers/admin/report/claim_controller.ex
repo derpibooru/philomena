@@ -17,6 +17,11 @@ defmodule PhilomenaWeb.Admin.Report.ClaimController do
         |> put_flash(:info, "Successfully marked report as in progress")
         |> redirect(to: ~p"/admin/reports")
 
+      {:error, %Ecto.Changeset{}} when is_map_key(params, "inline") ->
+        conn
+        |> put_flash(:error, "Couldn't claim that report!")
+        |> send_resp(:multiple_choices, "")
+
       {:error, %Ecto.Changeset{data: report}} ->
         conn
         |> put_flash(:error, "Couldn't claim that report!")
@@ -38,6 +43,11 @@ defmodule PhilomenaWeb.Admin.Report.ClaimController do
         conn
         |> put_flash(:info, "Successfully released report.")
         |> redirect(to: ~p"/admin/reports/#{report}")
+
+      {:error, %Ecto.Changeset{}} when is_map_key(params, "inline") ->
+        conn
+        |> put_flash(:error, "Report was not claimed!")
+        |> send_resp(:multiple_choices, "")
 
       {:error, %Ecto.Changeset{data: report}} ->
         conn

@@ -60,7 +60,7 @@ defmodule PhilomenaWeb.Admin.Report.CloseControllerTest do
     test "returns an error for an invalid inline transition", %{conn: conn} do
       report = report_fixture!(nil).report
       conn = delete(conn, ~p"/admin/reports/#{report}/close?inline")
-      assert redirected_to(conn) == ~p"/admin/reports/#{report}"
+      assert response(conn, :multiple_choices) == ""
       assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "Failed to reopen report"
     end
 

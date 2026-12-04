@@ -2,12 +2,12 @@ import { makeEl } from './utils/dom';
 
 export function setupReports() {
   document.addEventListener('fetchcomplete', ({ target, detail }: FetchcompleteEvent) => {
-    if (!detail.ok) {
-      window.location.reload();
+    if (!target.matches('.js-report-transition')) {
       return;
     }
 
-    if (!target.matches('.js-report-transition')) {
+    if (!detail.ok) {
+      window.location.reload();
       return;
     }
 
