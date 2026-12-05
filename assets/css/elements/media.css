@@ -59,18 +59,18 @@
 }
 
 .media-box__header {
-  min-width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   background: var(--media-box-color);
   color: var(--foreground-color);
   line-height: var(--media-box-header-height);
   font-size: 12px;
-  text-align: center;
   white-space: nowrap;
 }
 
 /* Links that take up the whole width of .media-box (title links) should use this class along with .media-box__header (without containers) */
 a.media-box__header--link {
-  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   font-weight: bold;
