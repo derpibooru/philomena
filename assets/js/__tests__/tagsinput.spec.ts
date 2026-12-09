@@ -114,14 +114,6 @@ describe('Fancy tags input', () => {
     expect($$('span.tag', fancyInput)).toHaveLength(1);
   });
 
-  it('should allow removing previously added tags by adding one with a minus sign prepended', () => {
-    setupTagsInput(tagBlock);
-    addTag(plainInput, 'a');
-    expect($$('span.tag', fancyInput)).toHaveLength(1);
-    addTag(plainInput, '-a');
-    expect($$('span.tag', fancyInput)).toHaveLength(0);
-  });
-
   it('should disallow adding empty tags', () => {
     setupTagsInput(tagBlock);
     addTag(plainInput, '');

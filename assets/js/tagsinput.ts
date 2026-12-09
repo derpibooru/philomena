@@ -28,6 +28,8 @@ declare global {
   }
 }
 
+type TagInsertionType = 'verbatim' | 'can-trigger-remove';
+
 export function setupTagsInput(tagBlock: HTMLDivElement) {
   const form = assertNotNull(tagBlock.closest('form'));
   const textarea = assertNotNull($<HTMLTextAreaElement>('.js-taginput-plain', tagBlock));
@@ -71,7 +73,7 @@ export function setupTagsInput(tagBlock: HTMLDivElement) {
   }
 
   function handleAutocomplete(event: AutocompleteEvent) {
-    insertTag(event.detail);
+    insertTag(event.detail, 'can-trigger-remove');
     inputField.focus();
   }
 
@@ -79,7 +81,7 @@ export function setupTagsInput(tagBlock: HTMLDivElement) {
     // Ignore if not in tag edit mode
     if (container.classList.contains('hidden')) return;
 
-    insertTag(event.detail.name);
+    insertTag(event.detail.name, 'verbatim');
     event.stopPropagation();
   }
 
@@ -110,7 +112,7 @@ export function setupTagsInput(tagBlock: HTMLDivElement) {
 
     if (key === keys.Enter || key === keys.Comma) {
       event.preventDefault();
-      inputField.value.split(',').forEach(t => insertTag(t));
+      inputField.value.split(',').forEach(t => insertTag(t, 'can-trigger-remove'));
       inputField.value = '';
     }
   }
@@ -123,14 +125,14 @@ export function setupTagsInput(tagBlock: HTMLDivElement) {
     submitButton.click();
   }
 
-  function insertTag(name: string) {
+  function insertTag(name: string, type: TagInsertionType) {
     name = name.trim(); // eslint-disable-line no-param-reassign
 
     // Add if not degenerate or already present
     if (name.length === 0 || tags.indexOf(name) !== -1) return;
 
     // Remove instead if the tag name starts with a minus
-    if (name[0] === '-') {
+    if (name[0] === '-' && type === 'can-trigger-remove') {
       name = name.slice(1); // eslint-disable-line no-param-reassign
       const tagLink = assertNotNull($(`[data-tag-name="${escapeCss(name)}"]`, container));
 
@@ -162,7 +164,7 @@ export function setupTagsInput(tagBlock: HTMLDivElement) {
     container.appendChild(inputField);
 
     tags = [];
-    textarea.value.split(',').forEach(t => insertTag(t));
+    textarea.value.split(',').forEach(t => insertTag(t, 'verbatim'));
     textarea.value = tags.join(', ');
   }
 }

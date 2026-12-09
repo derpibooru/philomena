@@ -18,7 +18,7 @@ defmodule PhilomenaWeb.Registration.TotpController do
       _ ->
         changeset = Users.totp_changeset(user)
         secret = User.totp_secret(user)
-        qrcode = User.totp_qrcode(user)
+        qrcode = totp_qrcode(user)
 
         render(conn, "edit.html",
           title: "Two Factor Authentication",
@@ -54,7 +54,18 @@ defmodule PhilomenaWeb.Registration.TotpController do
     render(conn, "edit.html",
       changeset: changeset,
       totp_secret: User.totp_secret(user),
-      totp_qrcode: User.totp_qrcode(user)
+      totp_qrcode: totp_qrcode(user)
     )
+  end
+
+  defp totp_qrcode(user) do
+    issuer = "Derpibooru"
+    secret = User.binary_totp_secret(user)
+
+    NimbleTOTP.otpauth_uri("#{issuer}:#{user.email}", secret, issuer: issuer)
+    |> EQRCode.encode()
+    |> EQRCode.svg(width: 372)
+    |> Base.encode64()
+    |> then(&("data:image/svg+xml;base64," <> &1))
   end
 end

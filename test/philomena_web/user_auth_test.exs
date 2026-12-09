@@ -1,9 +1,13 @@
 defmodule PhilomenaWeb.UserAuthTest do
   use PhilomenaWeb.ConnCase, async: true
 
-  alias Philomena.Users
-  alias PhilomenaWeb.UserAuth
   import Philomena.UsersFixtures
+  import Ecto.Query
+
+  alias Philomena.Users
+  alias Philomena.Users.UserToken
+  alias Philomena.Repo
+  alias PhilomenaWeb.UserAuth
 
   setup %{conn: conn} do
     conn =
@@ -40,7 +44,7 @@ defmodule PhilomenaWeb.UserAuthTest do
 
       assert %{value: signed_token, max_age: max_age} = conn.resp_cookies["user_remember_me"]
       assert signed_token != get_session(conn, :user_token)
-      assert max_age == 31_536_000
+      assert max_age == 2_592_000
     end
   end
 
@@ -63,7 +67,7 @@ defmodule PhilomenaWeb.UserAuthTest do
 
       assert %{value: signed_token, max_age: max_age} = conn.resp_cookies["user_totp_auth"]
       assert signed_token != get_session(conn, :totp_token)
-      assert max_age == 31_536_000
+      assert max_age == 2_592_000
     end
   end
 
@@ -137,6 +141,53 @@ defmodule PhilomenaWeb.UserAuthTest do
       assert conn.assigns.current_user.id == user.id
     end
 
+    test "rotates an active session and refreshes its remember-me cookie", %{
+      conn: conn,
+      user: user
+    } do
+      token = Users.generate_user_session_token(user)
+      increase_token_age(token, 8)
+
+      conn =
+        conn
+        |> put_session(:user_token, token)
+        |> put_session(:user_remember_me, true)
+        |> UserAuth.fetch_current_user([])
+
+      assert conn.assigns.current_user.id == user.id
+      assert new_token = get_session(conn, :user_token)
+      assert new_token != token
+      assert %{max_age: 2_592_000} = conn.resp_cookies["user_remember_me"]
+      assert Users.get_user_by_session_token(new_token)
+    end
+
+    test "rejects sessions older than 30 days", %{conn: conn, user: user} do
+      token = Users.generate_user_session_token(user)
+      increase_token_age(token, 31)
+
+      conn = conn |> put_session(:user_token, token) |> UserAuth.fetch_current_user([])
+      refute conn.assigns.current_user
+      refute Users.get_user_by_session_token(token)
+    end
+
+    test "requires TOTP again after 30 days even when the session is active", %{
+      conn: conn,
+      user: user
+    } do
+      session_token = Users.generate_user_session_token(user)
+      totp_token = Users.generate_user_totp_token(user)
+      increase_token_age(totp_token, 31)
+
+      conn =
+        conn
+        |> put_session(:user_token, session_token)
+        |> put_session(:totp_token, totp_token)
+        |> UserAuth.fetch_current_user([])
+
+      assert conn.assigns.current_user.id == user.id
+      refute conn.assigns.totp_valid?
+    end
+
     test "does not authenticate if data is missing", %{conn: conn, user: user} do
       _ = Users.generate_user_session_token(user)
       conn = UserAuth.fetch_current_user(conn, [])
@@ -192,5 +243,16 @@ defmodule PhilomenaWeb.UserAuthTest do
       refute conn.halted
       refute conn.status
     end
+  end
+
+  defp increase_token_age(token, days) do
+    created_at =
+      :second
+      |> DateTime.utc_now()
+      |> DateTime.add(-days * 86_400, :second)
+
+    token_query = from(t in UserToken, where: t.token == ^token)
+
+    Repo.update_all(token_query, set: [created_at: created_at])
   end
 end

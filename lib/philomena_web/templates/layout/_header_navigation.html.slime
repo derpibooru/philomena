@@ -33,9 +33,9 @@
       | Tags
       span data-click-preventdefault="true"
         i.fa.fa-caret-down<
-      .dropdown__content
-        a.header__link href="/tag_changes"
-          | Tag Changes
+    .dropdown__content
+      a.header__link href="/tag_changes"
+        | Tag Changes
   a.header__link href="/channels"
     ' Live
     span.header__counter

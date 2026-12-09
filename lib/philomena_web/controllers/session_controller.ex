@@ -36,12 +36,7 @@ defmodule PhilomenaWeb.SessionController do
         )
 
       {:error, :not_found} ->
-        render(
-          conn,
-          "new.html",
-          error_message:
-            "Invalid email or password. If you're seeing this more than usual, your account may be locked."
-        )
+        render(conn, "new.html", error_message: "Invalid email or password.")
     end
   end
 

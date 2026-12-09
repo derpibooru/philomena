@@ -40,6 +40,7 @@ defmodule PhilomenaQuery.Parse.LiteralParser do
   wildcard =
     lookahead_not(edit_distance)
     |> choice([
+      string("\\") |> utf8_char([?*, ??, ?\\]),
       ignore(string("\\")) |> utf8_char([]),
       string("*") |> ignore(repeat(string("*"))),
       utf8_char([])

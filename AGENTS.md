@@ -24,9 +24,9 @@ Elixir commands (`mix ...`) must run inside the `app` container (or the devconta
 - `mix test test/philomena/users_test.exs` or `...exs:42` — single file / single test
 - `mix format` — format; `mix format --check-formatted` is enforced by CI
 - `mix credo` — lint
-- `mix sobelow --config` and `mix deps.audit` — security checks (CI runs both)
+- `mix sobelow --config` and `mix hex.audit` — security checks (CI runs both)
 - `mix dialyzer` — static analysis (CI runs it; slow on first run while PLT builds)
-- `philomena test` (from host) replicates the full CI sequence: format check → `mix test` → sobelow → deps.audit → dialyzer. It recompiles everything and runs dialyzer — use it as a final pass, not for iteration; iterate with targeted `mix test` runs instead.
+- `philomena test` (from host) replicates the full CI sequence: format check → `mix test` → sobelow → hex.audit → dialyzer. It recompiles everything and runs dialyzer — use it as a final pass, not for iteration; iterate with targeted `mix test` runs instead.
 
 **Running tests from the host:** the `app` container pins `MIX_ENV=dev`, so a plain `docker compose exec app mix test` hits the dev database and fails with a sandbox error. Override the env:
 

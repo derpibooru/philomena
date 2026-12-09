@@ -1174,7 +1174,7 @@ defmodule Philomena.Users do
 
   @doc group: "Password reset"
   @doc """
-  Resets the user password.
+  Resets the user password and unlocks the account.
 
   ## Examples
 
@@ -1189,7 +1189,11 @@ defmodule Philomena.Users do
           {:ok, User.t()} | {:error, Ecto.Changeset.t()}
   def update_password(user, attrs) do
     Multi.new()
-    |> Multi.update(:user, User.password_changeset(user, &password_compromised?/1, attrs))
+    |> Multi.update(:user, fn _ ->
+      user
+      |> User.password_changeset(&password_compromised?/1, attrs)
+      |> User.unlock_changeset()
+    end)
     |> Multi.delete_all(:tokens, UserToken.user_and_contexts_query(user, :all))
     |> put_reindex_user()
     |> Multi.transact()

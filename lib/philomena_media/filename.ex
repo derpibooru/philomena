@@ -23,7 +23,7 @@ defmodule PhilomenaMedia.Filename do
     [
       time_identifier(DateTime.utc_now()),
       "/",
-      UUID.uuid1(),
+      Ecto.UUID.generate(),
       ".",
       extension
     ]

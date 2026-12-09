@@ -2,6 +2,7 @@ defmodule PhilomenaWeb.Registration.TotpControllerTest do
   use PhilomenaWeb.ConnCase, async: true
 
   import Philomena.UsersFixtures
+  import Philomena.TotpHelpers
 
   alias Philomena.Users
   alias Philomena.Users.User
@@ -10,8 +11,6 @@ defmodule PhilomenaWeb.Registration.TotpControllerTest do
   defp put_totp_secret(user) do
     user |> User.create_totp_secret_changeset() |> Repo.update!()
   end
-
-  defp valid_totp_code(user), do: :pot.totp(User.totp_secret(user))
 
   describe "GET /registrations/totp/edit" do
     test "redirects anonymous users to the login page", %{conn: conn} do
@@ -36,7 +35,7 @@ defmodule PhilomenaWeb.Registration.TotpControllerTest do
 
       response = html_response(conn, 200)
       assert response =~ "Two Factor Authentication - Derpibooru"
-      assert response =~ "data:image/png;base64,"
+      assert response =~ "data:image/svg+xml;base64,"
     end
 
     test "redirects a TOTP user who has not passed the second factor", %{conn: conn} do
@@ -80,7 +79,7 @@ defmodule PhilomenaWeb.Registration.TotpControllerTest do
           }
         })
 
-      assert html_response(conn, 200) =~ "data:image/png;base64,"
+      assert html_response(conn, 200) =~ "data:image/svg+xml;base64,"
       refute Users.fetch_user_for_worker!(user.id).otp_required_for_login
     end
 
@@ -98,7 +97,7 @@ defmodule PhilomenaWeb.Registration.TotpControllerTest do
           }
         })
 
-      assert html_response(conn, 200) =~ "data:image/png;base64,"
+      assert html_response(conn, 200) =~ "data:image/svg+xml;base64,"
       refute Users.fetch_user_for_worker!(user.id).otp_required_for_login
     end
   end
@@ -139,7 +138,7 @@ defmodule PhilomenaWeb.Registration.TotpControllerTest do
           }
         })
 
-      assert html_response(conn, 200) =~ "data:image/png;base64,"
+      assert html_response(conn, 200) =~ "data:image/svg+xml;base64,"
     end
   end
 end

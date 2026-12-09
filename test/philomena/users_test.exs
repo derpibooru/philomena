@@ -10,6 +10,7 @@ defmodule Philomena.UsersTest do
   import Philomena.UserFingerprintsFixtures
   import Philomena.FiltersFixtures
   import Philomena.RulesFixtures
+  import Philomena.TotpHelpers
   alias Philomena.Roles.Role
   alias Philomena.ModerationLogs.{ModerationLog, Paths}
   alias Philomena.Reports.Report
@@ -44,8 +45,6 @@ defmodule Philomena.UsersTest do
     png_upload()
     |> Upload.from_plug()
   end
-
-  defp valid_totp_code(user), do: :pot.totp(User.totp_secret(user))
 
   # Controller-shaped params for enabling or disabling TOTP: current password
   # plus a live second-factor code computed from the user's stored secret.

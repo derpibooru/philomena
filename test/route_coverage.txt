@@ -22,9 +22,7 @@
 [x] POST   /passwords                                                       PasswordController :create
 [x] PATCH  /passwords/:id                                                   PasswordController :update
 [x] PUT    /passwords/:id                                                   PasswordController :update
-[x] GET    /unlocks/new                                                     UnlockController :new
 [x] GET    /unlocks/:id                                                     UnlockController :show
-[x] POST   /unlocks                                                         UnlockController :create
 [x] GET    /reactivations/:id                                               ReactivationController :show
 [x] PATCH  /reactivations/:id                                               ReactivationController :update
 [x] PUT    /reactivations/:id                                               ReactivationController :update

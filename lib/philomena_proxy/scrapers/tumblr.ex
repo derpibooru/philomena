@@ -12,14 +12,15 @@ defmodule PhilomenaProxy.Scrapers.Tumblr do
   @media_regex ~r|https?://(?:\d+\.)?media\.tumblr\.com/([a-f\d]+/[a-f\d]+-[a-f\d]+)/s(\d+)x\d+/[a-f\d]+\.(?:png\|jpe?g\|gif)|i
   @size_regex ~r|_(\d+)(\..+)\z|
   @sizes [1280, 540, 500, 400, 250, 100, 75]
+
+  # DNS A record ranges used for Tumblr custom-hosted blogs
   @tumblr_ranges [
-    InetCidr.parse_cidr!("66.6.32.0/24"),
-    InetCidr.parse_cidr!("66.6.33.0/24"),
-    InetCidr.parse_cidr!("66.6.44.0/24"),
-    InetCidr.parse_cidr!("74.114.152.0/24"),
-    InetCidr.parse_cidr!("74.114.153.0/24"),
-    InetCidr.parse_cidr!("74.114.154.0/24"),
-    InetCidr.parse_cidr!("74.114.155.0/24")
+    # 66.6.32.0/24..66.6.33.0/24
+    {{66, 6, 32, 0}, {66, 6, 33, 255}},
+    # 66.6.44.0/24
+    {{66, 6, 44, 0}, {66, 6, 44, 255}},
+    # 74.114.152.0/24..74.114.155.0/24
+    {{74, 114, 152, 0}, {74, 114, 155, 255}}
   ]
 
   @spec can_handle?(URI.t(), String.t()) :: true | false
@@ -113,13 +114,15 @@ defmodule PhilomenaProxy.Scrapers.Tumblr do
     }
   end
 
-  defp tumblr_domain?(host) do
+  def tumblr_domain?(host) do
     host
     |> String.to_charlist()
     |> :inet_res.lookup(:in, :a)
     |> case do
       [address | _rest] ->
-        Enum.any?(@tumblr_ranges, &InetCidr.contains?(&1, address))
+        Enum.any?(@tumblr_ranges, fn {first, last} ->
+          tuple_size(address) == tuple_size(first) and address >= first and address <= last
+        end)
 
       _ ->
         false

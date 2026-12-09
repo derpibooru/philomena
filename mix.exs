@@ -4,7 +4,7 @@ defmodule Philomena.MixProject do
   def project do
     [
       app: :philomena,
-      version: "1.3.5",
+      version: "1.3.6",
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
       compilers: Mix.compilers(),
@@ -57,16 +57,12 @@ defmodule Philomena.MixProject do
       {:phoenix_pubsub_redis, "~> 3.0"},
       {:ecto_network, "~> 1.6"},
       {:bcrypt_elixir, "~> 3.3"},
-      {:pot, "~> 1.0"},
-      {:secure_compare, "~> 0.1"},
+      {:nimble_totp, "~> 1.0"},
       {:nimble_parsec, "~> 1.4"},
       {:scrivener_ecto,
        github: "krns/scrivener_ecto", ref: "eaad1ddd86a9c8ffa422479417221265a0673777"},
-      {:pbkdf2, ">= 0.0.0",
-       github: "basho/erlang-pbkdf2", ref: "7e9bd5fcd3cc3062159e4c9214bb628aa6feb5ca"},
-      {:qrcode, "~> 0.1"},
+      {:eqrcode, "~> 0.3"},
       {:redix, "~> 1.5"},
-      {:remote_ip, "~> 1.2"},
       {:briefly, "~> 0.5"},
       {:req, "~> 0.7.4"},
       {:exq, "~> 0.21"},
@@ -76,7 +72,6 @@ defmodule Philomena.MixProject do
       {:ex_aws, "~> 2.6"},
       {:ex_aws_s3, "~> 2.5"},
       {:sweet_xml, "~> 0.7"},
-      {:inet_cidr, "~> 1.0"},
 
       # SMTP
       {:swoosh, "~> 1.19"},
@@ -95,7 +90,6 @@ defmodule Philomena.MixProject do
 
       # Security checks
       {:sobelow, "~> 0.14", only: [:dev, :test], runtime: true},
-      {:mix_audit, "~> 2.1", only: [:dev, :test], runtime: false},
 
       # Static analysis
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},

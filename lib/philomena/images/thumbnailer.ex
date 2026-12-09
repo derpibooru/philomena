@@ -133,14 +133,18 @@ defmodule Philomena.Images.Thumbnailer do
   end
 
   defp recompute_meta(image, file, stage) do
-    {:ok, %{dimensions: {width, height}}} = Analyzers.analyze_path(file)
+    {:ok, analysis} = Analyzers.analyze_path(file)
+
+    %{dimensions: {width, height}} = analysis
 
     attrs = %{
       "image_sha512_hash" => Sha512.file(file),
       "image_size" => File.stat!(file).size,
       "image_width" => width,
       "image_height" => height,
-      "image_aspect_ratio" => width / height
+      "image_aspect_ratio" => width / height,
+      "image_is_animated" => analysis.animated?,
+      "image_duration" => analysis.duration
     }
 
     Images.update_thumbnail_metadata!(image, attrs, stage)

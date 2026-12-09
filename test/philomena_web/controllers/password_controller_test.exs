@@ -107,6 +107,41 @@ defmodule PhilomenaWeb.PasswordControllerTest do
       assert response =~ "does not match password"
     end
 
+    test "unlocks a locked account only after a valid password reset", %{
+      conn: conn,
+      user: user,
+      token: token
+    } do
+      user
+      |> Ecto.Changeset.change(failed_attempts: 10)
+      |> Users.User.lock_changeset()
+      |> Repo.update!()
+
+      invalid_conn =
+        put(conn, ~p"/passwords/#{token}", %{
+          "user" => %{"password" => "too short"}
+        })
+
+      assert html_response(invalid_conn, 200)
+      assert Repo.reload!(user).locked_at
+
+      conn =
+        put(conn, ~p"/passwords/#{token}", %{
+          "user" => %{
+            "password" => "new valid password",
+            "password_confirmation" => "new valid password"
+          }
+        })
+
+      assert redirected_to(conn) == ~p"/sessions/new"
+      unlocked_user = Repo.reload!(user)
+      refute unlocked_user.locked_at
+      assert unlocked_user.failed_attempts == 0
+
+      assert {:ok, _} =
+               Users.fetch_user_by_email_and_password(user.email, "new valid password", & &1)
+    end
+
     test "does not reset password with invalid token", %{conn: conn} do
       conn = put(conn, ~p"/passwords/oops")
       assert redirected_to(conn) == "/"

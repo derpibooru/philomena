@@ -78,7 +78,7 @@ defmodule PhilomenaWeb.Router do
     resources "/registrations", RegistrationController, only: [:new, :create], singleton: true
     resources "/confirmations", ConfirmationController, only: [:new, :create]
     resources "/passwords", PasswordController, only: [:new, :create, :edit, :update]
-    resources "/unlocks", UnlockController, only: [:new, :create, :show]
+    resources "/unlocks", UnlockController, only: [:show]
     resources "/reactivations", ReactivationController, only: [:show, :update]
   end
 

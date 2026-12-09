@@ -27,8 +27,7 @@ defmodule Philomena.Attribution.AnonymousName do
     object_id = Attribution.object_identifier(object)
     user_id = Attribution.best_user_identifier(object)
 
-    {:ok, <<key::size(16)>>} =
-      :pbkdf2.pbkdf2(:sha256, object_id <> user_id, salt, 100, 2)
+    <<key::size(16)>> = :crypto.pbkdf2_hmac(:sha256, object_id <> user_id, salt, 100, 2)
 
     hash = key |> Integer.to_string(16) |> String.pad_leading(4, "0")
 

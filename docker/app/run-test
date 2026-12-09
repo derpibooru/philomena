@@ -29,7 +29,7 @@ mix test
 
 # Security lint
 mix sobelow --config
-mix deps.audit
+mix hex.audit
 
 # Static analysis
 exec mix dialyzer

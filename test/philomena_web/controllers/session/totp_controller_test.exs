@@ -2,6 +2,7 @@ defmodule PhilomenaWeb.Session.TotpControllerTest do
   use PhilomenaWeb.ConnCase, async: true
 
   import Philomena.UsersFixtures
+  import Philomena.TotpHelpers
 
   alias Philomena.Users
   alias Philomena.Users.User
@@ -22,8 +23,6 @@ defmodule PhilomenaWeb.Session.TotpControllerTest do
 
     {user, codes}
   end
-
-  defp valid_totp_code(user), do: :pot.totp(User.totp_secret(user))
 
   describe "GET /sessions/totp/new" do
     test "redirects anonymous users to the login page", %{conn: conn} do

@@ -6,7 +6,7 @@ defmodule PhilomenaWeb.Endpoint do
     longpoll: false
 
   # Overwrite remote_ip based on X-Forwarded-For
-  plug RemoteIp
+  plug Plug.RewriteOn, :x_forwarded_for
 
   # Serve at "/" the static files from "priv/static" directory.
   #

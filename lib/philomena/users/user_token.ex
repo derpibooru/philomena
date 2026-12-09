@@ -11,7 +11,8 @@ defmodule Philomena.Users.UserToken do
   @confirm_validity_in_days 7
   @change_email_validity_in_days 7
   @unlock_email_validity_in_days 7
-  @session_validity_in_days 365
+  @session_validity_in_days 30
+  @totp_validity_in_days 30
   @reactivate_validity_in_days 365 * 100
 
   schema "user_tokens" do
@@ -79,7 +80,7 @@ defmodule Philomena.Users.UserToken do
     query =
       from token in token_and_context_query(token, "totp"),
         where: token.user_id == ^id,
-        where: token.created_at > ago(@session_validity_in_days, "day")
+        where: token.created_at > ago(@totp_validity_in_days, "day")
 
     {:ok, query}
   end
