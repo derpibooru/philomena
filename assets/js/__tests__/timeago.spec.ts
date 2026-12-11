@@ -51,6 +51,13 @@ describe('Timeago functionality', () => {
     expect(timeAgoWithSecondOffset(+(60 * 60 * 24 * 25))).toEqual('25 days from now');
   });
 
+  it('rounds elapsed units', () => {
+    expect(timeAgoWithSecondOffset(-(7.75 * 60 * 60 * 24))).toEqual(`8 days ago`);
+    expect(timeAgoWithSecondOffset(+(5.75 * 60 * 60))).toEqual(`about 6 hours from now`);
+    expect(timeAgoWithSecondOffset(-(547.75 * 60 * 60 * 24))).toEqual(`about a year ago`);
+    expect(timeAgoWithSecondOffset(+(548 * 60 * 60 * 24))).toEqual(`2 years from now`);
+  });
+
   it('should parse a time as about a month', () => {
     expect(timeAgoWithSecondOffset(-(60 * 60 * 24 * 35))).toEqual('about a month ago');
     expect(timeAgoWithSecondOffset(+(60 * 60 * 24 * 35))).toEqual('about a month from now');

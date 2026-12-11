@@ -30,6 +30,18 @@ defmodule PhilomenaWeb.AppView do
     12 => "December"
   }
 
+  defp datetime_string(time) do
+    :io_lib.format("~2..0B:~2..0B:~2..0B, ~s ~B, ~B", [
+      time.hour,
+      time.minute,
+      time.second,
+      @months[time.month],
+      time.day,
+      time.year
+    ])
+    |> to_string()
+  end
+
   def pretty_time(time) do
     now = DateTime.utc_now()
     seconds = DateTime.diff(now, time, :second)
@@ -43,31 +55,37 @@ defmodule PhilomenaWeb.AppView do
     )
   end
 
-  def tag_list(image) do
-    Philomena.Images.tag_list(image)
+  defp substitute_time(key, amount) do
+    String.replace(@time_strings[key], "%d", to_string(round(amount)))
   end
 
   def distance_of_time_in_words(time_2, time_1) do
-    seconds = abs(DateTime.diff(time_2, time_1, :second))
-    minutes = div(seconds, 60)
-    hours = div(minutes, 60)
-    days = div(hours, 24)
-    months = div(days, 30)
-    years = div(days, 365)
+    dist_millis = DateTime.diff(time_2, time_1, :millisecond)
+
+    seconds = abs(dist_millis) / 1000
+    minutes = seconds / 60
+    hours = minutes / 60
+    days = hours / 24
+    months = days / 30
+    years = days / 365
 
     cond do
-      seconds < 45 -> String.replace(@time_strings[:seconds], "%d", to_string(seconds))
-      seconds < 90 -> String.replace(@time_strings[:minute], "%d", to_string(1))
-      minutes < 45 -> String.replace(@time_strings[:minutes], "%d", to_string(minutes))
-      minutes < 90 -> String.replace(@time_strings[:hour], "%d", to_string(1))
-      hours < 24 -> String.replace(@time_strings[:hours], "%d", to_string(hours))
-      hours < 42 -> String.replace(@time_strings[:day], "%d", to_string(1))
-      days < 30 -> String.replace(@time_strings[:days], "%d", to_string(days))
-      days < 45 -> String.replace(@time_strings[:month], "%d", to_string(1))
-      days < 365 -> String.replace(@time_strings[:months], "%d", to_string(months))
-      days < 548 -> String.replace(@time_strings[:year], "%d", to_string(1))
-      true -> String.replace(@time_strings[:years], "%d", to_string(years))
+      seconds < 45 -> substitute_time(:seconds, seconds)
+      seconds < 90 -> substitute_time(:minute, 1)
+      minutes < 45 -> substitute_time(:minutes, minutes)
+      minutes < 90 -> substitute_time(:hour, 1)
+      hours < 24 -> substitute_time(:hours, hours)
+      hours < 42 -> substitute_time(:day, 1)
+      days < 30 -> substitute_time(:days, days)
+      days < 45 -> substitute_time(:month, 1)
+      days < 365 -> substitute_time(:months, months)
+      days < 548 -> substitute_time(:year, 1)
+      true -> substitute_time(:years, years)
     end
+  end
+
+  def tag_list(image) do
+    Philomena.Images.tag_list(image)
   end
 
   def can?(conn, action, model) do
@@ -119,18 +137,6 @@ defmodule PhilomenaWeb.AppView do
     |> String.split("\n")
     |> Enum.map_intersperse("<br />", &safe_to_string(html_escape(&1)))
     |> raw()
-  end
-
-  defp datetime_string(time) do
-    :io_lib.format("~2..0B:~2..0B:~2..0B, ~s ~B, ~B", [
-      time.hour,
-      time.minute,
-      time.second,
-      @months[time.month],
-      time.day,
-      time.year
-    ])
-    |> to_string()
   end
 
   def link_to_ip(_conn, nil), do: content_tag(:code, "null")

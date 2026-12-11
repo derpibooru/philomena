@@ -52,7 +52,7 @@ function setTimeAgo(el: HTMLTimeElement) {
     (days < 30 && substitute('days', days)) ||
     (days < 45 && substitute('month', 1)) ||
     (days < 365 && substitute('months', months)) ||
-    (years < 1.5 && substitute('year', 1)) ||
+    (days < 548 && substitute('year', 1)) ||
     substitute('years', years);
 
   if (!el.getAttribute('title')) {
