@@ -35,7 +35,9 @@ defmodule Philomena.NotificationsTest do
     author = confirmed_user_fixture()
     forum = forum_fixture()
     topic = topic_fixture(forum)
-    image = image_fixture()
+
+    # Avoid deadlock with comment approval tests that insert "safe" before "Approval"
+    image = image_fixture(tags: Philomena.TagsFixtures.unique_tag_name())
 
     {:ok, _} = Philomena.Forums.create_subscription(forum, subscriber)
     {:ok, _} = Topics.create_subscription(topic, subscriber)
