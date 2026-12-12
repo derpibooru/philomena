@@ -205,6 +205,11 @@ defmodule PhilomenaWeb.Router do
       resources "/comments", Image.CommentController, only: [:edit, :update] do
         resources "/hide", Image.Comment.HideController, only: [:create, :delete], singleton: true
         resources "/delete", Image.Comment.DeleteController, only: [:create], singleton: true
+
+        resources "/anonymous", Image.Comment.AnonymousController,
+          only: [:update],
+          singleton: true
+
         resources "/approve", Image.Comment.ApproveController, only: [:create], singleton: true
       end
 
@@ -251,6 +256,7 @@ defmodule PhilomenaWeb.Router do
         resources "/posts", Topic.PostController, only: [:edit, :update] do
           resources "/hide", Topic.Post.HideController, only: [:create, :delete], singleton: true
           resources "/delete", Topic.Post.DeleteController, only: [:create], singleton: true
+          resources "/anonymous", Topic.Post.AnonymousController, only: [:update], singleton: true
           resources "/approve", Topic.Post.ApproveController, only: [:create], singleton: true
         end
 

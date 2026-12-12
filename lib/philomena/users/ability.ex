@@ -67,7 +67,7 @@ defimpl Canada.Can, for: Philomena.Users.User do
     :list_poll_votes,
     :delete_poll_vote
   ]
-  @post_moderation_actions [:edit, :update, :hide, :unhide, :approve]
+  @post_moderation_actions [:edit, :update, :hide, :unhide, :approve, :update_anonymous]
   @tag_moderation_actions [
     :edit,
     :update,
@@ -195,8 +195,9 @@ defimpl Canada.Can, for: Philomena.Users.User do
 
   def can?(%User{role: "moderator"}, :delete, %Post{}), do: true
 
-  def can?(%User{role: "moderator"}, action, %Comment{}) when action in [:edit, :update],
-    do: true
+  def can?(%User{role: "moderator"}, action, %Comment{})
+      when action in [:edit, :update, :update_anonymous],
+      do: true
 
   def can?(%User{role: "moderator"}, :hide, %Comment{}), do: true
   def can?(%User{role: "moderator"}, :delete, %Comment{}), do: true

@@ -754,6 +754,67 @@ defmodule Philomena.Posts do
   end
 
   @doc """
+  Updates the anonymity flag of the post named by `post_id`, on behalf of `actor`.
+
+  ## Examples
+
+      iex> update_post_anonymous(moderator_actor, "dis", "some-topic", "1", %{"anonymous" => "true"})
+      {:ok, %Post{}}
+
+      iex> update_post_anonymous(user_actor, "dis", "some-topic", "1", %{anonymous: true})
+      {:error, :unauthorized}
+
+      iex> update_post_anonymous(moderator_actor, "dis", "some-topic", "not-an-integer", %{})
+      {:error, :not_found}
+
+  """
+  @spec update_post_anonymous(Actor.t(), String.t(), String.t(), Loader.integer_id(), map()) ::
+          {:ok, Post.t()}
+          | {:error, :ban | :unauthorized | :not_found}
+          | {:error, Ecto.Changeset.t()}
+  def update_post_anonymous(%Actor{} = actor, forum_slug, topic_slug, post_id, params) do
+    with :ok <- verify_write_access(actor),
+         {:ok, post_id} <- Loader.parse_id(post_id) do
+      Multi.new()
+      |> put_forum_and_topic_and_post_locks(
+        actor,
+        forum_slug,
+        :show,
+        topic_slug,
+        :show,
+        post_id,
+        :update_anonymous
+      )
+      |> Multi.update(:post, fn %{locked_post: post} ->
+        Post.anonymous_changeset(post, params)
+      end)
+      |> put_reindex_post()
+      |> ModerationLogs.put_log(
+        :moderation_log,
+        actor,
+        fn %{locked_topic: topic, post: post} ->
+          {
+            "Topic.Post.Anonymous:update",
+            Paths.forum_post_path(post),
+            "Updated anonymity for post ##{post.id} in topic '#{topic.title}'"
+          }
+        end
+      )
+      |> Multi.transact()
+      |> case do
+        {:ok, %{post: %Post{} = post}} ->
+          {:ok, post}
+
+        {:error, :post, %Ecto.Changeset{} = changeset, _changes} ->
+          {:error, changeset}
+
+        error ->
+          map_lock_errors(error)
+      end
+    end
+  end
+
+  @doc """
   Loads the edit history of the post named by `post_id` within
   the topic named by `topic_slug` in the forum named by `forum_slug`, on behalf
   of `actor`.

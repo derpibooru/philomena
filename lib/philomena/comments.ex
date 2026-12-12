@@ -811,6 +811,53 @@ defmodule Philomena.Comments do
   end
 
   @doc """
+  Updates the anonymity flag of the comment named by `comment_id`, on behalf of `actor`.
+
+  ## Examples
+
+      iex> update_comment_anonymous(moderator, "1", "1", %{anonymous: true})
+      {:ok, %Comment{}}
+
+  """
+  @spec update_comment_anonymous(Actor.t(), IntegerId.integer_id(), IntegerId.integer_id(), map()) ::
+          {:ok, Comment.t()}
+          | {:error, Ecto.Changeset.t()}
+          | {:error, :ban | :unauthorized | :not_found}
+  def update_comment_anonymous(%Actor{} = actor, image_id, comment_id, params) do
+    with :ok <- verify_write_access(actor),
+         {:ok, image} <- load_image(actor, image_id, :show),
+         {:ok, comment} <- load_image_comment(actor, image, comment_id, :update_anonymous, []) do
+      comment_query = from(c in Comment, where: c.id == ^comment.id)
+
+      Multi.new()
+      |> put_lock_image(actor, image.id, :show)
+      |> Multi.lock_one(:locked_comment, comment_query)
+      |> Multi.update(:comment, fn %{locked_comment: comment} ->
+        Comment.anonymous_changeset(comment, params)
+      end)
+      |> ModerationLogs.put_log(
+        :moderation_log,
+        actor,
+        "Image.Comment.Anonymous:update",
+        Paths.image_comment_path(comment.image_id, comment.id),
+        "Updated comment anonymity on image #{comment.image_id}"
+      )
+      |> put_reindex_comment()
+      |> Multi.transact()
+      |> case do
+        {:ok, %{comment: %Comment{} = comment}} ->
+          {:ok, comment}
+
+        {:error, :comment, %Ecto.Changeset{} = changeset, _changes} ->
+          {:error, changeset}
+
+        error ->
+          map_lock_errors(error)
+      end
+    end
+  end
+
+  @doc """
   Moves comments from one image to another inside `multi` and adds the moved
   comments that are not destroyed to the target image's comment count.
   """

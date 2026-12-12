@@ -102,6 +102,8 @@
 [x] POST   /images/:image_id/comments/:comment_id/hide                      Image.Comment.HideController :create
 [x] DELETE /images/:image_id/comments/:comment_id/hide                      Image.Comment.HideController :delete
 [x] POST   /images/:image_id/comments/:comment_id/delete                    Image.Comment.DeleteController :create
+[x] PATCH  /images/:image_id/comments/:comment_id/anonymous                 Image.Comment.AnonymousController :update
+[x] PUT    /images/:image_id/comments/:comment_id/anonymous                 Image.Comment.AnonymousController :update
 [x] POST   /images/:image_id/comments/:comment_id/approve                   Image.Comment.ApproveController :create
 [x] POST   /images/:image_id/delete                                         Image.DeleteController :create
 [x] PATCH  /images/:image_id/delete                                         Image.DeleteController :update
@@ -151,6 +153,8 @@
 [x] POST   /forums/:forum_id/topics/:topic_id/posts/:post_id/hide           Topic.Post.HideController :create
 [x] DELETE /forums/:forum_id/topics/:topic_id/posts/:post_id/hide           Topic.Post.HideController :delete
 [x] POST   /forums/:forum_id/topics/:topic_id/posts/:post_id/delete         Topic.Post.DeleteController :create
+[x] PATCH  /forums/:forum_id/topics/:topic_id/posts/:post_id/anonymous      Topic.Post.AnonymousController :update
+[x] PUT    /forums/:forum_id/topics/:topic_id/posts/:post_id/anonymous      Topic.Post.AnonymousController :update
 [x] POST   /forums/:forum_id/topics/:topic_id/posts/:post_id/approve        Topic.Post.ApproveController :create
 [x] GET    /forums/:forum_id/topics/:topic_id/poll/edit                     Topic.PollController :edit
 [x] PATCH  /forums/:forum_id/topics/:topic_id/poll                          Topic.PollController :update

@@ -114,6 +114,11 @@ defmodule Philomena.Posts.Post do
     |> Approval.approve_changeset()
   end
 
+  @doc false
+  def anonymous_changeset(post, attrs) do
+    cast(post, attrs, [:anonymous])
+  end
+
   defp validate_hidden(changeset) do
     if not get_field(changeset, :hidden_from_users) do
       add_error(changeset, :destroyed_content, "cannot be set while post is visible")

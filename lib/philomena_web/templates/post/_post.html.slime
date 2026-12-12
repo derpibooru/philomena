@@ -75,6 +75,15 @@ article.block.communication id="post_#{@post.id}"
 
         - true ->
 
+      = if not is_nil(@post.user_id) and can?(@conn, :update_anonymous, @post) do
+        a.communication__interaction href=~p"/forums/#{@post.topic.forum}/topics/#{@post.topic}/posts/#{@post}/anonymous?#{[post: [anonymous: not @post.anonymous]]}" data-method="patch" data-confirm="Are you really, really sure?"
+          = if @post.anonymous do
+            i.fa.fa-eye>
+            | Reveal author
+          - else
+            i.fa.fa-eye-slash>
+            | Hide author
+
       = if can?(@conn, :show, :identity_metadata) do
         .communication__info
           =<> link_to_ip(@conn, @post.ip)

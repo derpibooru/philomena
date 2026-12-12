@@ -1072,6 +1072,86 @@ defmodule Philomena.PostsTest do
     end
   end
 
+  describe "update_post_anonymous/5" do
+    test "moderators can hide and reveal authors without changing the body", %{
+      forum: forum,
+      topic: topic
+    } do
+      post = post_fixture(topic, confirmed_user_fixture())
+      moderator = moderator_user_fixture()
+
+      assert {:ok, hidden} =
+               Posts.update_post_anonymous(
+                 actor(moderator),
+                 forum.short_name,
+                 topic.slug,
+                 post.id,
+                 %{"anonymous" => "true", "body" => "replacement"}
+               )
+
+      assert hidden.anonymous
+      assert Repo.reload!(post).body == post.body
+
+      log = Repo.one!(ModerationLog)
+      assert log.user_id == moderator.id
+      assert log.type == "Topic.Post.Anonymous:update"
+
+      assert log.subject_path ==
+               "/forums/#{forum.short_name}/topics/#{topic.slug}?post_id=#{post.id}#post_#{post.id}"
+
+      assert {:ok, _} =
+               Posts.update_post_anonymous(
+                 actor(moderator),
+                 forum.short_name,
+                 topic.slug,
+                 post.id,
+                 %{anonymous: false}
+               )
+
+      refute Repo.reload!(post).anonymous
+    end
+
+    test "rejects authors, banned moderators and invalid values without logging", %{
+      forum: forum,
+      topic: topic
+    } do
+      author = confirmed_user_fixture()
+      post = post_fixture(topic, author)
+      moderator = moderator_user_fixture()
+
+      assert {:error, :unauthorized} =
+               Posts.update_post_anonymous(
+                 actor(author),
+                 forum.short_name,
+                 topic.slug,
+                 post.id,
+                 %{anonymous: true}
+               )
+
+      assert {:error, :ban} =
+               Posts.update_post_anonymous(
+                 actor(moderator, ban: @ban),
+                 forum.short_name,
+                 topic.slug,
+                 post.id,
+                 %{anonymous: true}
+               )
+
+      assert {:error, changeset} =
+               Posts.update_post_anonymous(
+                 actor(moderator),
+                 forum.short_name,
+                 topic.slug,
+                 post.id,
+                 %{anonymous: "invalid"}
+               )
+
+      assert errors_on(changeset).anonymous == ["is invalid"]
+      refute Repo.reload!(post).anonymous
+      no_moderation_logs!()
+    end
+  end
+
   describe "update_post/5" do
     # This is a write, so it runs verify_write_access first (ban -> :ban), then
     # the same load-and-authorize chain edit_post/4 uses, then the edit
