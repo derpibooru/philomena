@@ -1350,14 +1350,6 @@ defmodule Philomena.CommentsTest do
       assert Repo.get!(User, author.id).comments_count == before - 1
       assert Repo.aggregate(from(r in Report, where: r.comment_id == ^comment.id), :count) == 1
 
-      assert {:ok, {_image, %Comment{approved: false}}} =
-               Comments.update_comment(actor(author), image.id, comment.id, %{
-                 "body" => "Still containing https://spam.example/"
-               })
-
-      assert Repo.get!(User, author.id).comments_count == before - 1
-      assert Repo.aggregate(from(r in Report, where: r.comment_id == ^comment.id), :count) == 1
-
       assert {:ok, %Comment{approved: true}} =
                Comments.create_comment_approve(
                  actor(moderator_user_fixture()),
@@ -1368,7 +1360,23 @@ defmodule Philomena.CommentsTest do
       assert Repo.get!(User, author.id).comments_count == before
     end
 
-    test "editing the external link out of a withheld comment approves it and restores its count",
+    test "unprivileged authors cannot edit or update a withheld comment",
+         %{image: image} do
+      {comment, author} = unapproved_comment(image)
+
+      assert {:error, :unauthorized} = Comments.edit_comment(actor(author), image.id, comment.id)
+
+      assert {:error, :unauthorized} =
+               Comments.update_comment(actor(author), image.id, comment.id, %{
+                 "body" => "No links here"
+               })
+
+      unchanged = Repo.reload!(comment)
+      assert unchanged.body == comment.body
+      refute unchanged.approved
+    end
+
+    test "a moderator editing the external link out of a withheld comment approves it and restores its count",
          %{image: image} do
       {comment, author} = unapproved_comment(image)
       approval = Repo.get_by!(Report, comment_id: comment.id, system: true)
@@ -1376,7 +1384,7 @@ defmodule Philomena.CommentsTest do
       before = Repo.get!(User, author.id).comments_count
 
       assert {:ok, {_image, %Comment{approved: true}}} =
-               Comments.update_comment(actor(author), image.id, comment.id, %{
+               Comments.update_comment(actor(moderator_user_fixture()), image.id, comment.id, %{
                  "body" => "No links here"
                })
 

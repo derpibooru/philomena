@@ -1203,14 +1203,6 @@ defmodule Philomena.PostsTest do
       assert Repo.get!(User, author.id).posts_count == before - 1
       assert Repo.aggregate(from(r in Report, where: r.post_id == ^post.id), :count) == 1
 
-      assert {:ok, %Post{approved: false}} =
-               Posts.update_post(actor(author), forum.short_name, topic.slug, post.id, %{
-                 "body" => "Still containing https://spam.example/"
-               })
-
-      assert Repo.get!(User, author.id).posts_count == before - 1
-      assert Repo.aggregate(from(r in Report, where: r.post_id == ^post.id), :count) == 1
-
       assert {:ok, %Post{approved: true}} =
                Posts.create_post_approve(
                  actor(moderator_user_fixture()),
@@ -1222,7 +1214,24 @@ defmodule Philomena.PostsTest do
       assert Repo.get!(User, author.id).posts_count == before
     end
 
-    test "editing the external link out of a withheld post approves it and restores its count",
+    test "unprivileged authors cannot edit or update a withheld post",
+         %{forum: forum, topic: topic} do
+      {post, author} = unapproved_post(topic)
+
+      assert {:error, :unauthorized} =
+               Posts.edit_post(actor(author), forum.short_name, topic.slug, post.id)
+
+      assert {:error, :unauthorized} =
+               Posts.update_post(actor(author), forum.short_name, topic.slug, post.id, %{
+                 "body" => "No links here"
+               })
+
+      unchanged = Repo.reload!(post)
+      assert unchanged.body == post.body
+      refute unchanged.approved
+    end
+
+    test "a moderator editing the external link out of a withheld post approves it and restores its count",
          %{forum: forum, topic: topic} do
       {post, author} = unapproved_post(topic)
       approval = Repo.get_by!(Report, post_id: post.id, system: true)
@@ -1230,9 +1239,13 @@ defmodule Philomena.PostsTest do
       before = Repo.get!(User, author.id).posts_count
 
       assert {:ok, %Post{approved: true}} =
-               Posts.update_post(actor(author), forum.short_name, topic.slug, post.id, %{
-                 "body" => "check this out"
-               })
+               Posts.update_post(
+                 actor(moderator_user_fixture()),
+                 forum.short_name,
+                 topic.slug,
+                 post.id,
+                 %{"body" => "check this out"}
+               )
 
       assert Repo.reload!(topic).last_post_id == post.id
       assert Repo.reload!(forum).last_post_id == post.id
