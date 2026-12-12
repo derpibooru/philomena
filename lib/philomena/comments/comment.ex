@@ -99,6 +99,11 @@ defmodule Philomena.Comments.Comment do
     |> Approval.approve_changeset()
   end
 
+  @doc false
+  def anonymous_changeset(comment, attrs) do
+    cast(comment, attrs, [:anonymous])
+  end
+
   defp validate_hidden(changeset) do
     if not get_field(changeset, :hidden_from_users) do
       add_error(changeset, :destroyed_content, "cannot be set while comment is visible")

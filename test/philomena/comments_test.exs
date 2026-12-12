@@ -1241,6 +1241,64 @@ defmodule Philomena.CommentsTest do
     end
   end
 
+  describe "update_comment_anonymous/4" do
+    test "moderators can hide and reveal authors without changing the body" do
+      image = image_fixture()
+      comment = comment_fixture(image, confirmed_user_fixture())
+      moderator = moderator_user_fixture()
+
+      assert {:ok, hidden} =
+               Comments.update_comment_anonymous(actor(moderator), image.id, comment.id, %{
+                 "anonymous" => "true",
+                 "body" => "replacement"
+               })
+
+      assert hidden.anonymous
+      assert Repo.reload!(comment).body == comment.body
+
+      log = Repo.one!(ModerationLog)
+      assert log.user_id == moderator.id
+      assert log.type == "Image.Comment.Anonymous:update"
+      assert log.subject_path == "/images/#{image.id}#comment_#{comment.id}"
+
+      assert {:ok, _} =
+               Comments.update_comment_anonymous(actor(moderator), image.id, comment.id, %{
+                 anonymous: false
+               })
+
+      refute Repo.reload!(comment).anonymous
+    end
+
+    test "rejects authors, banned moderators and invalid values without logging" do
+      image = image_fixture()
+      author = confirmed_user_fixture()
+      comment = comment_fixture(image, author)
+      moderator = moderator_user_fixture()
+
+      assert {:error, :unauthorized} =
+               Comments.update_comment_anonymous(actor(author), image.id, comment.id, %{
+                 anonymous: true
+               })
+
+      assert {:error, :ban} =
+               Comments.update_comment_anonymous(
+                 actor(moderator, ban: @ban),
+                 image.id,
+                 comment.id,
+                 %{anonymous: true}
+               )
+
+      assert {:error, changeset} =
+               Comments.update_comment_anonymous(actor(moderator), image.id, comment.id, %{
+                 anonymous: "invalid"
+               })
+
+      assert errors_on(changeset).anonymous == ["is invalid"]
+      refute Repo.reload!(comment).anonymous
+      no_moderation_logs!()
+    end
+  end
+
   describe "update_comment/4" do
     # A write, so it runs the write-access check first (ban -> :ban), then the
     # same load-and-authorize chain as the edit form, then the edit engine which
