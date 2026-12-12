@@ -154,13 +154,13 @@ a.media-box__header--link:hover {
   display: block;
   position: absolute;
   z-index: 4;
-  min-width: 95%;
-  text-align: left;
+  top: 0;
+  left: 0;
+  right: 0;
   font-weight: bold;
   overflow-wrap: break-word;
-  line-height: var(--media-box-header-height);
   pointer-events: none;
-  top: 0;
+  line-height: var(--media-box-header-height);
   color: var(--image-overlay-color);
   background: var(--image-overlay-background-color);
 }
