@@ -2303,6 +2303,31 @@ defmodule Philomena.Images do
     end
   end
 
+  @doc group: "Moderation and lifecycle"
+  @doc """
+  Loads two images for a visual comparison.
+
+  Both images must be visible to the actor. Missing and malformed IDs are
+  always not-found.
+
+  ## Examples
+
+      iex> show_image_comparison(actor, "420", "69")
+      {:ok, {%Image{}, %Image{}}}
+
+      iex> show_image_comparison(actor, "not-an-id", "not-an-id")
+      {:error, :not_found}
+
+  """
+  @spec show_image_comparison(Actor.t(), Loader.integer_id(), Loader.integer_id()) ::
+          {:ok, {Image.t(), Image.t()}} | {:error, :not_found | :unauthorized}
+  def show_image_comparison(%Actor{} = actor, source_id, target_id) do
+    with {:ok, source} <- load_visible_image(actor, source_id),
+         {:ok, target} <- load_visible_image(actor, target_id) do
+      {:ok, {source, target}}
+    end
+  end
+
   @doc group: "Visibility and filtering"
   @doc """
   Returns whether `image` matches the viewer's compiled hide/spoiler policy.

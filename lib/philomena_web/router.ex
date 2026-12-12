@@ -494,6 +494,7 @@ defmodule PhilomenaWeb.Router do
       resources "/reports", Image.ReportController, only: [:new, :create]
       resources "/reporting", Image.ReportingController, only: [:show], singleton: true
       resources "/favorites", Image.FavoriteController, only: [:index]
+      resources "/comparison", Image.ComparisonController, only: [:show]
     end
 
     scope "/autocomplete", Autocomplete, as: :autocomplete do
@@ -569,7 +570,7 @@ defmodule PhilomenaWeb.Router do
     resources "/staff", StaffController, only: [:index]
     resources "/channels", ChannelController, only: [:index, :show]
     resources "/settings", SettingController, only: [:edit, :update], singleton: true
-    resources "/duplicate_reports", DuplicateReportController, only: [:index, :show, :create]
+    resources "/duplicate_reports", DuplicateReportController, only: [:index, :create]
 
     get "/:id", ImageController, :show
     # get "/:forum_id", ForumController, :show # impossible to do without constraints

@@ -21,17 +21,6 @@ defmodule PhilomenaWeb.DuplicateReportController do
     end
   end
 
-  def show(conn, %{"id" => id}) do
-    with {:ok, duplicate_report} <-
-           DuplicateReports.show_duplicate_report(conn.assigns.actor, id) do
-      render(conn, "show.html",
-        title: "Showing Duplicate Report",
-        duplicate_report: duplicate_report,
-        layout_class: "layout--wide"
-      )
-    end
-  end
-
   def create(conn, %{"duplicate_report" => attrs}) when is_map(attrs) do
     case DuplicateReports.create_duplicate_report(
            conn.assigns.actor,

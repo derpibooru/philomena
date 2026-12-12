@@ -139,37 +139,6 @@ defmodule PhilomenaWeb.DuplicateReportControllerTest do
     end
   end
 
-  describe "GET /duplicate_reports/:id" do
-    test "shows a report to anonymous users", %{conn: conn} do
-      source = image_fixture()
-      target = image_fixture()
-      dr = duplicate_report_fixture(source, target)
-
-      conn = get(conn, ~p"/duplicate_reports/#{dr}")
-      response = html_response(conn, 200)
-
-      # NOTE: the show page renders an SVG diff of the two images (not plain
-      # /images/N links), so pin the title and the source/target caption.
-      assert response =~ "Showing Duplicate Report - Derpibooru"
-      assert response =~ "Left is source, right is target"
-      _ = {source, target}
-    end
-
-    test "an unknown id redirects with the not-found flash", %{conn: conn} do
-      conn = get(conn, ~p"/duplicate_reports/#{123_456_789}")
-
-      assert redirected_to(conn) == "/"
-      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "Couldn't find"
-    end
-
-    test "a non-integer id redirects with the not-found flash", %{conn: conn} do
-      conn = get(conn, ~p"/duplicate_reports/not-an-integer")
-
-      assert redirected_to(conn) == "/"
-      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "Couldn't find"
-    end
-  end
-
   describe "POST /duplicate_reports" do
     test "an anonymous visitor can create a report", %{conn: conn} do
       source = image_fixture()

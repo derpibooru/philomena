@@ -5442,6 +5442,38 @@ defmodule Philomena.ImagesTest do
     end
   end
 
+  describe "show_image_comparison/2" do
+    test "returns the comparison only when both images are visible" do
+      source = image_fixture()
+      target = image_fixture()
+
+      assert {:ok, {loaded_source, loaded_target}} =
+               Images.show_image_comparison(actor(), source.id, target.id)
+
+      assert loaded_source.id == source.id
+      assert loaded_target.id == target.id
+
+      target = hidden_image_fixture()
+
+      assert Images.show_image_comparison(actor(), source.id, target.id) ==
+               {:error, :unauthorized}
+
+      assert {:ok, _loaded} =
+               Images.show_image_comparison(
+                 actor(moderator_user_fixture()),
+                 source.id,
+                 target.id
+               )
+    end
+
+    test "normalizes malformed and missing IDs before authorization" do
+      for viewer <- [actor(), actor(confirmed_user_fixture()), actor(moderator_user_fixture())],
+          id <- ["not-an-id", "2147483647", "99999999999999999999"] do
+        assert Images.show_image_comparison(viewer, id, id) == {:error, :not_found}
+      end
+    end
+  end
+
   describe "list_images/1" do
     @describetag :search
 
