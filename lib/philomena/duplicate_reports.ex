@@ -146,27 +146,6 @@ defmodule Philomena.DuplicateReports do
   end
 
   @doc """
-  Loads one duplicate report for display.
-
-  The report is authorized with `:show`, then both associated images must also
-  be visible to the actor. Missing and malformed IDs are always not-found.
-
-  ## Examples
-
-      iex> show_duplicate_report(actor, "42")
-      {:ok, %DuplicateReport{}}
-
-      iex> show_duplicate_report(actor, "not-an-id")
-      {:error, :not_found}
-
-  """
-  @spec show_duplicate_report(Actor.t(), Loader.integer_id()) ::
-          {:ok, DuplicateReport.t()} | {:error, :not_found | :unauthorized}
-  def show_duplicate_report(%Actor{} = actor, report_id) do
-    load_report(actor, :show, report_id)
-  end
-
-  @doc """
   Prepares the duplicate-report form for one visible image.
 
   The form uses the same ban and `:create` prerequisites as submission; a

@@ -9,7 +9,7 @@ tr class="duplicate-report-#{@report.id}"
       tr
         = if same_aspect_ratio?(@report) do
           td.success
-            a href=~p"/duplicate_reports/#{@report}"
+            a href=~p"/images/#{@report.image}/comparison/#{@report.duplicate_of_image}"
               ' Visual diff
             | (Same aspect ratio)
 

@@ -405,6 +405,7 @@
 [x] POST   /images/:image_id/reports                                        Image.ReportController :create
 [x] GET    /images/:image_id/reporting                                      Image.ReportingController :show
 [x] GET    /images/:image_id/favorites                                      Image.FavoriteController :index
+[x] GET    /images/:image_id/comparison/:id                                 Image.ComparisonController :show
 [x] GET    /autocomplete/tags                                               Autocomplete.TagController :show
 [x] GET    /autocomplete/compiled                                           Autocomplete.CompiledController :show
 [x] GET    /fetch/tags                                                      Fetch.TagController :index
@@ -464,7 +465,6 @@
 [x] PATCH  /settings                                                        SettingController :update
 [x] PUT    /settings                                                        SettingController :update
 [x] GET    /duplicate_reports                                               DuplicateReportController :index
-[x] GET    /duplicate_reports/:id                                           DuplicateReportController :show
 [x] POST   /duplicate_reports                                               DuplicateReportController :create
 [x] GET    /:id                                                             ImageController :show
 [x] GET    /:forum_id/:id                                                   TopicController :show
