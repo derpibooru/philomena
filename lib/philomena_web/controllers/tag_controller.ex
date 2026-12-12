@@ -2,7 +2,7 @@ defmodule PhilomenaWeb.TagController do
   use PhilomenaWeb, :controller
 
   alias PhilomenaWeb.ImageScope
-  alias PhilomenaWeb.MarkdownRenderer
+  alias PhilomenaWeb.TagInfoRenderer
   alias Philomena.Tags
 
   action_fallback PhilomenaWeb.FallbackController
@@ -27,24 +27,14 @@ defmodule PhilomenaWeb.TagController do
     case Tags.show_tag_page(conn.assigns.actor, ImageScope.search_scope(conn), params["id"]) do
       {:ok, page} ->
         tag = page.tag
-        body = MarkdownRenderer.render_one(%{body: tag.description || ""}, conn)
-
-        dnp_bodies =
-          MarkdownRenderer.render_collection(
-            Enum.map(tag.dnp_entries, &%{body: &1.conditions || ""}),
-            conn
-          )
-
-        dnp_entries = Enum.zip(dnp_bodies, tag.dnp_entries)
-
-        conn_params = Map.put(conn.params, "q", page.search_query)
-        conn = Map.put(conn, :params, conn_params)
+        tags = TagInfoRenderer.render_tag_info([tag], conn)
+        conn = put_in(conn.params["q"], page.search_query)
 
         render(
           conn,
           "show.html",
           tag: tag,
-          tags: [{tag, body, dnp_entries}],
+          tags: tags,
           search_query: page.search_query,
           interactions: page.interactions,
           images: page.images,
