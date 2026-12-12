@@ -1371,6 +1371,8 @@ defmodule Philomena.CommentsTest do
     test "editing the external link out of a withheld comment approves it and restores its count",
          %{image: image} do
       {comment, author} = unapproved_comment(image)
+      approval = Repo.get_by!(Report, comment_id: comment.id, system: true)
+      other = report_fixture(author, comment_id: comment.id)
       before = Repo.get!(User, author.id).comments_count
 
       assert {:ok, {_image, %Comment{approved: true}}} =
@@ -1379,6 +1381,11 @@ defmodule Philomena.CommentsTest do
                })
 
       assert Repo.get!(User, author.id).comments_count == before + 1
+
+      approval = Repo.reload!(approval)
+      refute approval.open
+      assert approval.state == "closed"
+      assert Repo.reload!(other).open
     end
 
     test "a forced-filter match prevents an update", %{image: image} do

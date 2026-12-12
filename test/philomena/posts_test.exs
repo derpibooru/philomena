@@ -1225,6 +1225,8 @@ defmodule Philomena.PostsTest do
     test "editing the external link out of a withheld post approves it and restores its count",
          %{forum: forum, topic: topic} do
       {post, author} = unapproved_post(topic)
+      approval = Repo.get_by!(Report, post_id: post.id, system: true)
+      other = Philomena.ReportsFixtures.report_fixture(author, post_id: post.id)
       before = Repo.get!(User, author.id).posts_count
 
       assert {:ok, %Post{approved: true}} =
@@ -1235,6 +1237,11 @@ defmodule Philomena.PostsTest do
       assert Repo.reload!(topic).last_post_id == post.id
       assert Repo.reload!(forum).last_post_id == post.id
       assert Repo.get!(User, author.id).posts_count == before + 1
+
+      approval = Repo.reload!(approval)
+      refute approval.open
+      assert approval.state == "closed"
+      assert Repo.reload!(other).open
     end
 
     test "another regular user cannot edit, leaving the body unchanged",
