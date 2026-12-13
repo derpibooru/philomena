@@ -16,6 +16,7 @@ defmodule Philomena.PostsTest do
   import Philomena.AttributionFixtures
   import Philomena.ForumsFixtures
   import Philomena.PostsFixtures
+  import Philomena.ReportsFixtures
   import Philomena.RulesFixtures
   import Philomena.TopicsFixtures
   import Philomena.UsersFixtures
@@ -371,6 +372,40 @@ defmodule Philomena.PostsTest do
       reloaded = Repo.reload!(post)
       assert reloaded.hidden_from_users
       assert reloaded.deletion_reason == "Spam"
+    end
+
+    test "closes reports by default and when close_reports is true", %{topic: topic} do
+      moderator = moderator_user_fixture()
+
+      for attrs <- [%{}, %{"close_reports" => "true"}] do
+        post = visible_post(topic)
+        report = report_fixture(post_id: post.id)
+        params = Map.put(attrs, "deletion_reason", "Spam")
+
+        assert {:ok, _} = hide_post(actor(moderator), post.id, params)
+
+        assert Repo.reload!(post).hidden_from_users
+
+        closed = Repo.reload!(report)
+        refute closed.open
+        assert closed.state == "closed"
+        assert closed.admin_id == moderator.id
+      end
+    end
+
+    test "hides the post and leaves reports open when close_reports is false", %{topic: topic} do
+      moderator = moderator_user_fixture()
+      post = visible_post(topic)
+      report = report_fixture(post_id: post.id)
+
+      assert {:ok, _} =
+               hide_post(actor(moderator), post.id, %{
+                 "deletion_reason" => "Spam",
+                 "close_reports" => "false"
+               })
+
+      assert Repo.reload!(post).hidden_from_users
+      assert %Report{open: true, state: "open", admin_id: nil} = Repo.reload!(report)
     end
 
     test "the moderation log names the post, topic, and reason byte-for-byte",

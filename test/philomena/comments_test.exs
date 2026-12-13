@@ -684,6 +684,41 @@ defmodule Philomena.CommentsTest do
       assert reloaded.deletion_reason == "Spam"
     end
 
+    test "closes reports by default and when close_reports is true", %{image: image} do
+      moderator = moderator_user_fixture()
+
+      for attrs <- [%{}, %{"close_reports" => "true"}] do
+        comment = visible_comment(image)
+        report = report_fixture(comment_id: comment.id)
+        params = Map.put(attrs, "deletion_reason", "Spam")
+
+        assert {:ok, _} =
+                 Comments.create_comment_hide(actor(moderator), image.id, comment.id, params)
+
+        assert Repo.reload!(comment).hidden_from_users
+
+        closed = Repo.reload!(report)
+        refute closed.open
+        assert closed.state == "closed"
+        assert closed.admin_id == moderator.id
+      end
+    end
+
+    test "hides the comment and leaves reports open when close_reports is false", %{image: image} do
+      moderator = moderator_user_fixture()
+      comment = visible_comment(image)
+      report = report_fixture(comment_id: comment.id)
+
+      assert {:ok, _} =
+               Comments.create_comment_hide(actor(moderator), image.id, comment.id, %{
+                 "deletion_reason" => "Spam",
+                 "close_reports" => "false"
+               })
+
+      assert Repo.reload!(comment).hidden_from_users
+      assert %Report{open: true, state: "open", admin_id: nil} = Repo.reload!(report)
+    end
+
     test "the moderation log names the image, comment, and reason exactly", %{image: image} do
       comment = visible_comment(image)
       moderator = moderator_user_fixture()

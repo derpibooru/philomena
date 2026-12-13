@@ -634,7 +634,13 @@ defmodule Philomena.Comments do
       Multi.new()
       |> put_lock_image(actor, image.id, :show)
       |> Multi.update(:comment, changeset)
-      |> Reports.put_close_reports(:reports, user, comment_id: comment.id)
+      |> Multi.merge(fn
+        %{comment: %{close_reports: true}} ->
+          Reports.put_close_reports(Multi.new(), :reports, user, comment_id: comment.id)
+
+        _ ->
+          Multi.new()
+      end)
       |> ModerationLogs.put_log(
         :moderation_log,
         actor,

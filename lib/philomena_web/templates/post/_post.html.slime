@@ -90,6 +90,11 @@ article.block.communication id="post_#{@post.id}"
         .communication__info
           =<> link_to_fingerprint(@conn, @post.fingerprint)
 
-      = form_for :post, ~p"/forums/#{@post.topic.forum}/topics/#{@post.topic}/posts/#{@post}/hide", [class: "togglable-delete-form hidden flex", id: "inline-del-form-post-#{@post.id}"], fn f ->
-        = text_input f, :deletion_reason, class: "input input--wide", placeholder: "Deletion Reason", id: "inline-del-reason-post-#{@post.id}", required: true
-        = submit "Delete", class: "button"
+      = form_for :post, ~p"/forums/#{@post.topic.forum}/topics/#{@post.topic}/posts/#{@post}/hide", [class: "communication__delete-form hidden", id: "inline-del-form-post-#{@post.id}"], fn f ->
+        .communication__delete-form__reason
+          = text_input f, :deletion_reason, class: "input input--wide", placeholder: "Deletion reason", id: "inline-del-reason-post-#{@post.id}", required: true
+        .communication__delete-form__checkbox
+          => checkbox f, :close_reports, checked: true, class: "fancy-checkbox"
+          = label f, :close_reports, "Close reports"
+        .communication__delete-form__button
+          = submit "Delete", class: "button button--state-danger"

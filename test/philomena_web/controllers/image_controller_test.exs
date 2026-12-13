@@ -247,7 +247,7 @@ defmodule PhilomenaWeb.ImageControllerTest do
       assert response =~ ~s(id="edit-tags")
       assert response =~ ~s(id="uploader-form")
       assert response =~ ~s(action="/images/#{image.id}/comments")
-      assert response =~ "Deletion reason (cannot be empty)"
+      assert response =~ "Deletion reason"
       assert response =~ "Clear hash"
     end
 
@@ -258,7 +258,7 @@ defmodule PhilomenaWeb.ImageControllerTest do
       response = html_response(get(conn, ~p"/images/#{image}"), 200)
 
       assert response =~ "Manage"
-      refute response =~ "Deletion reason (cannot be empty)"
+      refute response =~ "Deletion reason"
       refute response =~ ~s(id="uploader-form")
     end
 

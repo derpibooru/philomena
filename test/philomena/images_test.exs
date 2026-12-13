@@ -44,6 +44,7 @@ defmodule Philomena.ImagesTest do
   import Philomena.UsersFixtures
   import Philomena.AttributionFixtures
   import Philomena.CommentsFixtures
+  import Philomena.ReportsFixtures
   import Philomena.RulesFixtures
   import Philomena.TagChangesFixtures
   import Philomena.TagsFixtures
@@ -3628,6 +3629,40 @@ defmodule Philomena.ImagesTest do
       reloaded = Repo.reload!(image)
       assert reloaded.hidden_from_users
       assert reloaded.deletion_reason == "Rule #0"
+    end
+
+    test "closes reports by default and when close_reports is true" do
+      moderator = moderator_user_fixture()
+
+      for attrs <- [%{}, %{"close_reports" => "true"}] do
+        image = image_fixture()
+        report = report_fixture(image_id: image.id)
+        params = Map.put(attrs, "deletion_reason", "Spam")
+
+        assert {:ok, _} = Images.create_image_hide(actor(moderator), image.id, params)
+
+        assert Repo.reload!(image).hidden_from_users
+
+        closed = Repo.reload!(report)
+        refute closed.open
+        assert closed.state == "closed"
+        assert closed.admin_id == moderator.id
+      end
+    end
+
+    test "hides the image and leaves reports open when close_reports is false" do
+      moderator = moderator_user_fixture()
+      image = image_fixture()
+      report = report_fixture(image_id: image.id)
+
+      assert {:ok, _} =
+               Images.create_image_hide(actor(moderator), image.id, %{
+                 "deletion_reason" => "Spam",
+                 "close_reports" => "false"
+               })
+
+      assert Repo.reload!(image).hidden_from_users
+      assert %Report{open: true, state: "open", admin_id: nil} = Repo.reload!(report)
     end
 
     test "an admin hides the image" do

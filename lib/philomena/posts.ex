@@ -509,7 +509,13 @@ defmodule Philomena.Posts do
       |> Multi.update(:post, fn %{locked_post: post} ->
         Post.hide_changeset(post, params, user)
       end)
-      |> Reports.put_close_reports(:reports, user, post_id: post_id)
+      |> Multi.merge(fn
+        %{post: %{close_reports: true}} ->
+          Reports.put_close_reports(Multi.new(), :reports, user, post_id: post_id)
+
+        _ ->
+          Multi.new()
+      end)
       |> Topics.put_refresh_last_post()
       |> Forums.put_refresh_last_post()
       |> put_reindex_post()
