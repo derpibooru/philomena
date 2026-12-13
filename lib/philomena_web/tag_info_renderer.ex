@@ -17,12 +17,21 @@ defmodule PhilomenaWeb.TagInfoRenderer do
       )
 
     dnp_entries = Enum.zip(dnp_bodies, tag.dnp_entries)
-    description = MarkdownRenderer.render_one(%{body: tag.description || ""}, conn)
+
+    [description, mod_notes] =
+      MarkdownRenderer.render_collection(
+        [
+          %{body: tag.description || ""},
+          %{body: tag.mod_notes || ""}
+        ],
+        conn
+      )
 
     {:tag_info,
      %{
        tag: tag,
        description: description,
+       mod_notes: mod_notes,
        dnp_entries: dnp_entries
      }}
   end

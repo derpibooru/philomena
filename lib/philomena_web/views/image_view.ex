@@ -217,6 +217,7 @@ defmodule PhilomenaWeb.ImageView do
       conn: conn,
       tag: tag_info.tag,
       body: tag_info.description,
+      mod_notes: tag_info.mod_notes,
       dnp_entries: tag_info.dnp_entries
     )
   end
