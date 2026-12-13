@@ -277,6 +277,19 @@ defmodule Philomena.PostsTest do
                "/forums/#{forum.short_name}/topics/#{topic.slug}?post_id=#{post.id}#post_#{post.id}"
     end
 
+    test "approving closes only the post's approval reports", %{topic: topic} do
+      {post, author} = unapproved_post(topic)
+      moderator = moderator_user_fixture()
+      approval = Repo.get_by!(Report, post_id: post.id, system: true, open: true)
+      other = report_fixture(author, post_id: post.id)
+
+      assert {:ok, %Post{approved: true}} = approve_post(actor(moderator), post.id)
+
+      assert %Report{open: false, state: "closed", admin_id: admin_id} = Repo.reload!(approval)
+      assert admin_id == moderator.id
+      assert %Report{open: true, state: "open", admin_id: nil} = Repo.reload!(other)
+    end
+
     test "only approved replies can be the last post", %{topic: topic, forum: forum} do
       previous = Repo.reload!(topic)
       {post, _} = unapproved_post(topic)

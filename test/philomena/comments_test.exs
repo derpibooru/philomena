@@ -374,23 +374,18 @@ defmodule Philomena.CommentsTest do
       assert Repo.get!(User, author.id).comments_count == before + 1
     end
 
-    test "approving closes the comment's open reports", %{image: image} do
-      {comment, _author} = unapproved_comment(image)
-      report = report_fixture(confirmed_user_fixture(), comment_id: comment.id)
+    test "approving closes only the comment's approval reports", %{image: image} do
+      {comment, author} = unapproved_comment(image)
+      moderator = moderator_user_fixture()
+      approval = Repo.get_by!(Report, comment_id: comment.id, system: true, open: true)
+      other = report_fixture(author, comment_id: comment.id)
 
-      assert report.open
-      assert report.state == "open"
+      assert {:ok, %Comment{approved: true}} =
+               Comments.create_comment_approve(actor(moderator), image.id, comment.id)
 
-      assert {:ok, _} =
-               Comments.create_comment_approve(
-                 actor(moderator_user_fixture()),
-                 "#{image.id}",
-                 "#{comment.id}"
-               )
-
-      closed = Repo.get!(Report, report.id)
-      refute closed.open
-      assert closed.state == "closed"
+      assert %Report{open: false, state: "closed", admin_id: admin_id} = Repo.reload!(approval)
+      assert admin_id == moderator.id
+      assert %Report{open: true, state: "open", admin_id: nil} = Repo.reload!(other)
     end
 
     # Repeated approval fails and does not increment the author's count a second time.

@@ -692,9 +692,9 @@ defmodule Philomena.Posts do
   @doc """
   Approves the post named by `post_id`, on behalf of `actor`.
 
-  The post is authorized for `:approve`. On success, the post's associated
-  reports are closed, the author's forum post count is incremented, the post
-  is reindexed, and a moderation log is written attributing the approval to `actor`.
+  The post is authorized for `:approve`. Approval closes approval reports,
+  increments the author's forum post count, reindexes the post, and writes a
+  moderation log attributing the approval to `actor`.
 
   The post is loaded (and returned) with its `:topic` and the topic's `:forum`
   preloaded so the caller can reuse them for either outcome. A failed approval
@@ -733,7 +733,7 @@ defmodule Philomena.Posts do
       |> Multi.update(:post, fn %{locked_post: post} -> Post.approve_changeset(post) end)
       |> Topics.put_refresh_last_post()
       |> Forums.put_refresh_last_post()
-      |> Reports.put_close_reports(:reports, user, post_id: post_id)
+      |> Reports.put_close_approval_reports(user, post_id: post_id)
       |> put_reindex_post()
       |> ModerationLogs.put_log(
         :moderation_log,

@@ -667,11 +667,8 @@ defmodule Philomena.Reports do
   end
 
   @doc """
-  Closes open system approval reports when an edit restores approval.
-  Preserves any existing staff assignment and reindexes after commit.
-
-  This is an internal composition API for owning contexts that delete or
-  approve a reportable target.
+  Closes open reports for the target under the `Approval` rule, assigns them
+  to the closing user, and reindexes them after commit.
 
   ## Examples
 
@@ -680,7 +677,7 @@ defmodule Philomena.Reports do
 
   """
   @spec put_close_approval_reports(Multi.t(), User.t(), keyword()) :: Multi.t()
-  def put_close_approval_reports(%Multi{} = multi, %User{} = closing_user, target) do
+  def put_close_approval_reports(%Multi{} = multi, closing_user, target) do
     queryable =
       from report in Report,
         join: rule in assoc(report, :rule),

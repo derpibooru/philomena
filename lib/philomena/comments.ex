@@ -794,7 +794,7 @@ defmodule Philomena.Comments do
       |> Multi.update(:comment, fn %{locked_comment: comment} ->
         Comment.approve_changeset(comment)
       end)
-      |> Reports.put_close_reports(:reports, user, comment_id: comment.id)
+      |> Reports.put_close_approval_reports(user, comment_id: comment.id)
       |> ModerationLogs.put_log(
         :moderation_log,
         actor,
