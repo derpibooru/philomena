@@ -159,4 +159,4 @@ tr class="duplicate-report-#{@report.id}"
           ' by
           =< link @report.user.name, to: ~p"/profiles/#{@report.user}"
 
-      = escape_nl2br(@report.reason)
+      = @reason
