@@ -6,6 +6,7 @@ defmodule PhilomenaWeb.Admin.User.WipeControllerTest do
   # and the synchronous moderation_log insert are observable here.
 
   import Philomena.UsersFixtures
+  alias Philomena.Repo
 
   # NOTE: gated on `can?(:edit, %User{})` (matching the parent edit form), which
   # a plain moderator lacks - so queuing a PII wipe is admin-only (or a
@@ -34,6 +35,7 @@ defmodule PhilomenaWeb.Admin.User.WipeControllerTest do
     test "queues the wipe and redirects to their profile", %{conn: conn} do
       target = confirmed_user_fixture()
       conn = post(conn, ~p"/admin/users/#{target.slug}/wipe")
+      target = Repo.reload!(target)
       assert redirected_to(conn) == ~p"/profiles/#{target}"
       assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "PII wipe queued"
     end

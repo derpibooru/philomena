@@ -475,6 +475,14 @@ defmodule Philomena.ArtistLinks do
   end
 
   @doc """
+  Removes all of the user's artist links, regardless of verification or visibility.
+  """
+  @spec put_wipe_user_links(Multi.t(), integer()) :: Multi.t()
+  def put_wipe_user_links(%Multi{} = multi, user_id) do
+    Multi.delete_all(multi, :artist_links, where(ArtistLink, user_id: ^user_id))
+  end
+
+  @doc """
   Repoints artist links from one tag to another inside `multi`.
 
   Links that would duplicate an existing non-rejected target link are removed

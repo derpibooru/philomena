@@ -241,11 +241,12 @@ defmodule Philomena.BackgroundJobsTest do
 
       assert_enqueued("indexing", Philomena.UserRenameWorker, [old_name, new_name])
 
+      target = Repo.reload!(target)
       assert {:ok, erased} = Users.create_user_erase(actor(renamed_admin), target.slug)
       erased_id = erased.id
 
       assert_enqueued("indexing", Philomena.UserEraseWorker, [target_id, admin_id])
-      assert_enqueued("indexing", Philomena.IndexWorker, ["Users", "id", [erased_id]])
+      assert_enqueued("indexing", Philomena.IndexWorker, ["Users", "id", [erased_id]], 2)
     end
   end
 

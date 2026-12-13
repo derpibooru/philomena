@@ -289,6 +289,14 @@ defmodule Philomena.Commissions do
   end
 
   @doc """
+  Deletes the user's commission and its items during a PII wipe.
+  """
+  @spec put_wipe_user_commission(Multi.t(), integer()) :: Multi.t()
+  def put_wipe_user_commission(%Multi{} = multi, user_id) do
+    Multi.delete_all(multi, :commission, where(Commission, user_id: ^user_id))
+  end
+
+  @doc """
   Builds a new item changeset for the commission belonging to the active profile
   named by `slug`.
 

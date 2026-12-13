@@ -35,6 +35,8 @@ defmodule Philomena.Users do
   }
 
   alias Philomena.{Forums, Forums.Forum}
+  alias Philomena.ArtistLinks
+  alias Philomena.Badges
   alias Philomena.Bans
   alias Philomena.Topics
   alias Philomena.Roles.Role
@@ -43,7 +45,9 @@ defmodule Philomena.Users do
   alias Philomena.UserNameChanges
   alias Philomena.UserNameChanges.UserNameChange
   alias Philomena.Images
+  alias Philomena.Channels
   alias Philomena.Comments
+  alias Philomena.Commissions
   alias Philomena.Posts
   alias Philomena.Galleries
   alias Philomena.Reports
@@ -258,6 +262,14 @@ defmodule Philomena.Users do
     Multi.on_commit(multi, fn %{user: user} ->
       Exq.enqueue(Exq, "indexing", UserEraseWorker, [user.id, actor.user.id])
     end)
+  end
+
+  defp put_wipe_public_profile(multi, user_id) do
+    multi
+    |> Badges.put_wipe_user_awards(user_id)
+    |> Commissions.put_wipe_user_commission(user_id)
+    |> Channels.put_wipe_user_channels(user_id)
+    |> ArtistLinks.put_wipe_user_links(user_id)
   end
 
   ## Public reads
@@ -2208,12 +2220,12 @@ defmodule Philomena.Users do
   def create_user_erase(%Actor{} = actor, slug) do
     with :ok <- verify_write_access(actor),
          {:ok, user} <- new_user_erase(actor, slug) do
-      random_hex = Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
-
       Multi.new()
       |> Multi.lock_one(:locked_user, user_lock_query(user))
       |> Multi.update(:user, fn %{locked_user: user} ->
-        User.erase_changeset(user, "deactivated_#{random_hex}", actor.user)
+        user
+        |> User.remove_avatar_changeset()
+        |> User.wipe_changeset(actor.user)
       end)
       |> Multi.delete_all(
         :reactivation_tokens,
@@ -2223,7 +2235,9 @@ defmodule Philomena.Users do
         {"Admin.User.Erase:create", Paths.profile_path(user), "Erased #{original.name}"}
       end)
       |> put_reindex_user()
+      |> put_wipe_public_profile(user.id)
       |> put_erase_user_job(actor)
+      |> Uploader.put_unpersist_old_upload(:user)
       |> Multi.transact()
       |> case do
         {:ok, %{user: %User{} = user}} ->
@@ -2527,7 +2541,7 @@ defmodule Philomena.Users do
 
   @doc group: "Administration"
   @doc """
-  Queues a PII wipe for the user named by `slug`, on behalf of `actor`.
+  Performs an account wipe for the user named by `slug`, on behalf of `actor`.
 
   Write access is checked before lookup. Missing targets are `{:error, :not_found}`.
   Real targets are authorized for `:wipe`. On success a background job wipes the
@@ -2550,11 +2564,19 @@ defmodule Philomena.Users do
     with :ok <- verify_write_access(actor),
          {:ok, user} <- load_user_by_slug(actor, :wipe, slug) do
       Multi.new()
-      |> Multi.put(:user, user)
-      |> ModerationLogs.put_log(:moderation_log, actor, fn %{user: user} ->
-        {"Admin.User.Wipe:create", Paths.profile_path(user), "Wiped PII for #{user.name}"}
+      |> Multi.lock_one(:locked_user, user_lock_query(user))
+      |> Multi.update(:user, fn %{locked_user: user} ->
+        user
+        |> User.remove_avatar_changeset()
+        |> User.wipe_changeset(actor.user)
       end)
+      |> ModerationLogs.put_log(:moderation_log, actor, fn %{user: wiped} ->
+        {"Admin.User.Wipe:create", Paths.profile_path(wiped), "Wiped account of #{user.name}"}
+      end)
+      |> put_wipe_public_profile(user.id)
       |> put_wipe_user_job()
+      |> put_reindex_user()
+      |> Uploader.put_unpersist_old_upload(:user)
       |> Multi.transact()
       |> case do
         {:ok, %{user: %User{} = user}} ->
@@ -2751,15 +2773,6 @@ defmodule Philomena.Users do
   def increment_counters(repo, user_ids, field, amount)
       when is_list(user_ids) and is_atom(field) and is_integer(amount) do
     repo.update_all(where(User, [user], user.id in ^user_ids), inc: [{field, amount}])
-  end
-
-  @doc group: "Cross-context helpers"
-  @doc """
-  Replaces a user's email with the supplied erased address.
-  """
-  @spec replace_email_for_wipe!(integer(), String.t()) :: {non_neg_integer(), nil}
-  def replace_email_for_wipe!(user_id, email) when is_integer(user_id) and is_binary(email) do
-    Repo.update_all(where(User, id: ^user_id), set: [email: email])
   end
 
   @doc group: "Background jobs"

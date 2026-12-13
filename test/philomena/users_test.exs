@@ -6,6 +6,8 @@ defmodule Philomena.UsersTest do
   alias Philomena.Users
   import Philomena.UsersFixtures
   import Philomena.AttributionFixtures
+  import Philomena.BadgesFixtures
+  import Philomena.CommissionsFixtures
   import Philomena.UserIpsFixtures
   import Philomena.UserFingerprintsFixtures
   import Philomena.FiltersFixtures
@@ -2084,6 +2086,26 @@ defmodule Philomena.UsersTest do
       assert log.subject_path == Paths.profile_path(user)
     end
 
+    test "removes awards, commission, and items" do
+      target = managed_target()
+      other = confirmed_user_fixture()
+      badge = badge_fixture()
+      received = badge_award_fixture(other, target, badge)
+      given = badge_award_fixture(target, other, badge)
+      commission = commission_fixture(target)
+      item = commission_item_fixture(commission)
+      other_commission = commission_fixture(other)
+
+      assert {:ok, _user} = Users.create_user_wipe(actor(admin_user_fixture()), target.slug)
+
+      refute Repo.reload(received)
+      refute Repo.reload(commission)
+      refute Repo.reload(item)
+      assert Repo.reload(given)
+      assert Repo.reload(badge)
+      assert Repo.reload(other_commission)
+    end
+
     test "a plain moderator is rejected" do
       target = managed_target()
 
@@ -2362,6 +2384,26 @@ defmodule Philomena.UsersTest do
       assert erased.deleted_by_user_id == target.id
       assert Users.create_reactivation(token) == :error
       assert Users.fetch_user_for_worker!(target.id).deleted_at
+    end
+
+    test "removes awards, commission, and items" do
+      target = managed_target()
+      other = confirmed_user_fixture()
+      badge = badge_fixture()
+      received = badge_award_fixture(other, target, badge)
+      given = badge_award_fixture(target, other, badge)
+      commission = commission_fixture(target)
+      item = commission_item_fixture(commission)
+      other_commission = commission_fixture(other)
+
+      assert {:ok, _user} = Users.create_user_erase(actor(admin_user_fixture()), target.slug)
+
+      refute Repo.reload(received)
+      refute Repo.reload(commission)
+      refute Repo.reload(item)
+      assert Repo.reload(given)
+      assert Repo.reload(badge)
+      assert Repo.reload(other_commission)
     end
 
     test "an unauthorized actor is rejected" do
