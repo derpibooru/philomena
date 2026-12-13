@@ -212,16 +212,16 @@ defmodule PhilomenaWeb.ImageView do
 
   def info_row(_conn, []), do: []
 
-  def info_row(conn, [{tag, description, dnp_entries}]) do
+  def info_row(conn, {:tag_info, tag_info}) do
     render(PhilomenaWeb.TagView, "_tag_info_row.html",
       conn: conn,
-      tag: tag,
-      body: description,
-      dnp_entries: dnp_entries
+      tag: tag_info.tag,
+      body: tag_info.description,
+      dnp_entries: tag_info.dnp_entries
     )
   end
 
-  def info_row(conn, tags) do
+  def info_row(conn, {:tag_list, tags}) do
     render(PhilomenaWeb.TagView, "_tags_row.html", conn: conn, tags: tags)
   end
 

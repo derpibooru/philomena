@@ -35,6 +35,7 @@ defmodule PhilomenaWeb.TagController do
           "show.html",
           tag: tag,
           tags: tags,
+          ignored_tag_list: [tag.id],
           search_query: page.search_query,
           interactions: page.interactions,
           images: page.images,

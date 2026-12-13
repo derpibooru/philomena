@@ -1,11 +1,10 @@
 defmodule PhilomenaWeb.TagInfoRenderer do
   @moduledoc """
-  Renders the tag info shown next to image listings.
+  Renders the tag info shown above image listings.
 
   When a search names exactly one tag, its description and DNP conditions
-  are rendered to HTML for the sidebar; each tag becomes a
-  `{tag, description, dnp_entries}` tuple, with `dnp_entries` pairing each
-  rendered body with its entry. Any other tag list passes through unchanged.
+  are rendered to HTML for the info row. Any other tag list passes through
+  unchanged.
   """
 
   alias PhilomenaWeb.MarkdownRenderer
@@ -18,11 +17,17 @@ defmodule PhilomenaWeb.TagInfoRenderer do
       )
 
     dnp_entries = Enum.zip(dnp_bodies, tag.dnp_entries)
-
     description = MarkdownRenderer.render_one(%{body: tag.description || ""}, conn)
 
-    [{tag, description, dnp_entries}]
+    {:tag_info,
+     %{
+       tag: tag,
+       description: description,
+       dnp_entries: dnp_entries
+     }}
   end
 
-  def render_tag_info(tags, _conn), do: tags
+  def render_tag_info(tags, _conn) do
+    {:tag_list, tags}
+  end
 end
