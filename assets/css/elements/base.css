@@ -78,13 +78,6 @@ p,
   overflow-wrap: break-word;
 }
 
-@media (max-width: $min-desktop-width) {
-  .communication__body__text pre {
-    /* 32px = page padding(4px * 2) + pre padding(10px * 2) + borders(1px * 4) */
-    max-width: calc(98vw - var(--block-spacing) * 2 - 32px);
-  }
-}
-
 img {
   margin: 0;
   border: 0;
@@ -99,7 +92,7 @@ img {
 
 pre {
   background-color: var(--meta-color);
-  padding: 10px;
+  padding: var(--padding-small);
   font-size: 11px;
   font-family: var(--font-family-monospace);
   border: 1px solid var(--meta-border-color);

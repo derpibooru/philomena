@@ -102,6 +102,8 @@
 [x] POST   /images/:image_id/comments/:comment_id/hide                      Image.Comment.HideController :create
 [x] DELETE /images/:image_id/comments/:comment_id/hide                      Image.Comment.HideController :delete
 [x] POST   /images/:image_id/comments/:comment_id/delete                    Image.Comment.DeleteController :create
+[x] PATCH  /images/:image_id/comments/:comment_id/anonymous                 Image.Comment.AnonymousController :update
+[x] PUT    /images/:image_id/comments/:comment_id/anonymous                 Image.Comment.AnonymousController :update
 [x] POST   /images/:image_id/comments/:comment_id/approve                   Image.Comment.ApproveController :create
 [x] POST   /images/:image_id/delete                                         Image.DeleteController :create
 [x] PATCH  /images/:image_id/delete                                         Image.DeleteController :update
@@ -151,6 +153,8 @@
 [x] POST   /forums/:forum_id/topics/:topic_id/posts/:post_id/hide           Topic.Post.HideController :create
 [x] DELETE /forums/:forum_id/topics/:topic_id/posts/:post_id/hide           Topic.Post.HideController :delete
 [x] POST   /forums/:forum_id/topics/:topic_id/posts/:post_id/delete         Topic.Post.DeleteController :create
+[x] PATCH  /forums/:forum_id/topics/:topic_id/posts/:post_id/anonymous      Topic.Post.AnonymousController :update
+[x] PUT    /forums/:forum_id/topics/:topic_id/posts/:post_id/anonymous      Topic.Post.AnonymousController :update
 [x] POST   /forums/:forum_id/topics/:topic_id/posts/:post_id/approve        Topic.Post.ApproveController :create
 [x] GET    /forums/:forum_id/topics/:topic_id/poll/edit                     Topic.PollController :edit
 [x] PATCH  /forums/:forum_id/topics/:topic_id/poll                          Topic.PollController :update
@@ -405,6 +409,7 @@
 [x] POST   /images/:image_id/reports                                        Image.ReportController :create
 [x] GET    /images/:image_id/reporting                                      Image.ReportingController :show
 [x] GET    /images/:image_id/favorites                                      Image.FavoriteController :index
+[x] GET    /images/:image_id/comparison/:id                                 Image.ComparisonController :show
 [x] GET    /autocomplete/tags                                               Autocomplete.TagController :show
 [x] GET    /autocomplete/compiled                                           Autocomplete.CompiledController :show
 [x] GET    /fetch/tags                                                      Fetch.TagController :index
@@ -464,7 +469,6 @@
 [x] PATCH  /settings                                                        SettingController :update
 [x] PUT    /settings                                                        SettingController :update
 [x] GET    /duplicate_reports                                               DuplicateReportController :index
-[x] GET    /duplicate_reports/:id                                           DuplicateReportController :show
 [x] POST   /duplicate_reports                                               DuplicateReportController :create
 [x] GET    /:id                                                             ImageController :show
 [x] GET    /:forum_id/:id                                                   TopicController :show

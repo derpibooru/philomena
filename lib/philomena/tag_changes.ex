@@ -348,7 +348,7 @@ defmodule Philomena.TagChanges do
   def list_tag_tag_changes(%Actor{}, _slug, _params, _pagination), do: {:error, :not_found}
 
   @doc """
-  Searches tag changes attributed to the active user named by their profile slug.
+  Searches tag changes attributed to the user named by their profile slug.
 
   Users owns target loading. Ordinary viewers receive only publicly attributed
   changes; actors with identity-metadata access receive the user's true

@@ -196,10 +196,10 @@ defmodule PhilomenaMedia.Processors do
   ## Example
 
     iex> PhilomenaMedia.Processors.intensities(%Result{...}, "video.webm")
-    %Intensities{nw: 111.689148, ne: 116.228048, sw: 93.268433, se: 104.630064}
+    {:ok, %Intensities{nw: 111.689148, ne: 116.228048, sw: 93.268433, se: 104.630064}}
 
   """
-  @spec intensities(Result.t(), Path.t()) :: Intensities.t()
+  @spec intensities(Result.t(), Path.t()) :: {:ok, Intensities.t()} | :error
   def intensities(analysis, file) do
     processor(analysis.mime_type).intensities(analysis, file)
   end

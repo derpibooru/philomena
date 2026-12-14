@@ -441,8 +441,19 @@ defmodule Philomena.Users.User do
     end
   end
 
-  def erase_changeset(user, name, deactivator) do
-    changeset = name_changeset(user, %{"name" => name})
+  def wipe_changeset(user, deactivator) do
+    name_suffix = Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)
+    email_suffix = Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)
+
+    changeset =
+      user
+      |> change(%{
+        name: "deactivated_#{name_suffix}",
+        email: "deactivated#{email_suffix}@example.com",
+        description: nil,
+        personal_title: nil
+      })
+      |> put_slug()
 
     if get_field(changeset, :deleted_at) do
       changeset

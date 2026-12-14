@@ -126,9 +126,13 @@ a.label.label--primary.label--block href="#" data-click-toggle=".js-admin__optio
 
     = if can?(@conn, :wipe, @user) do
       li
-        = link to: ~p"/admin/users/#{@user}/wipe", data: [confirm: "This is irreversible, destroying all identifying information including email. Are you sure?", method: "post"] do
+        = link to: ~p"/admin/users/#{@user}/wipe?scope=account_and_pii", data: [confirm: "This is irreversible, destroying all identifying information including email. Are you sure?", method: "post"] do
           i.fas.fa-fw.fa-eraser
-          span.admin__button Wipe PII
+          span.admin__button Wipe account and PII
+      li
+        = link to: ~p"/admin/users/#{@user}/wipe?scope=account", data: [confirm: "This is irreversible and deletes the user's public profile. Are you sure?", method: "post"] do
+          i.fas.fa-fw.fa-user-slash
+          span.admin__button Wipe account
 
     = if can?(@conn, :create_links, @user) do
       li

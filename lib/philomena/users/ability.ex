@@ -67,7 +67,7 @@ defimpl Canada.Can, for: Philomena.Users.User do
     :list_poll_votes,
     :delete_poll_vote
   ]
-  @post_moderation_actions [:edit, :update, :hide, :unhide, :approve]
+  @post_moderation_actions [:edit, :update, :hide, :unhide, :approve, :update_anonymous]
   @tag_moderation_actions [
     :edit,
     :update,
@@ -195,8 +195,9 @@ defimpl Canada.Can, for: Philomena.Users.User do
 
   def can?(%User{role: "moderator"}, :delete, %Post{}), do: true
 
-  def can?(%User{role: "moderator"}, action, %Comment{}) when action in [:edit, :update],
-    do: true
+  def can?(%User{role: "moderator"}, action, %Comment{})
+      when action in [:edit, :update, :update_anonymous],
+      do: true
 
   def can?(%User{role: "moderator"}, :hide, %Comment{}), do: true
   def can?(%User{role: "moderator"}, :delete, %Comment{}), do: true
@@ -711,7 +712,7 @@ defimpl Canada.Can, for: Philomena.Users.User do
     do: true
 
   # Edit comments on images
-  def can?(%User{id: id}, action, %Comment{hidden_from_users: false, user_id: id})
+  def can?(%User{id: id}, action, %Comment{approved: true, hidden_from_users: false, user_id: id})
       when action in [:edit, :update],
       do: true
 
@@ -749,7 +750,7 @@ defimpl Canada.Can, for: Philomena.Users.User do
   # Create and edit posts
   def can?(%User{}, :create_post, %Topic{locked_at: nil, hidden_from_users: false}), do: true
 
-  def can?(%User{id: id}, action, %Post{hidden_from_users: false, user_id: id})
+  def can?(%User{id: id}, action, %Post{approved: true, hidden_from_users: false, user_id: id})
       when action in [:edit, :update],
       do: true
 

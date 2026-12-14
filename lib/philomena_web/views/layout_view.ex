@@ -43,11 +43,6 @@ defmodule PhilomenaWeb.LayoutView do
     end
   end
 
-  defp ignored_tag_list(nil), do: []
-  defp ignored_tag_list([]), do: []
-  defp ignored_tag_list([{tag, _body, _dnp_entries}]), do: [tag.id]
-  defp ignored_tag_list(tags), do: Enum.map(tags, & &1.id)
-
   def clientside_data(conn) do
     conn = Conn.fetch_cookies(conn)
 
@@ -75,7 +70,7 @@ defmodule PhilomenaWeb.LayoutView do
       fancy_tag_upload:
         if(user, do: user.settings.fancy_tag_field_on_upload, else: "true") |> to_string(),
       interactions: JSON.encode!(interactions),
-      ignored_tag_list: JSON.encode!(ignored_tag_list(conn.assigns[:tags])),
+      ignored_tag_list: JSON.encode!(Map.get(conn.assigns, :ignored_tag_list, [])),
       hide_staff_tools: conn.cookies["hide_staff_tools"] |> to_string()
     ]
 

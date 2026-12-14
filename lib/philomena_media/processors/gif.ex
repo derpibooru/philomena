@@ -19,7 +19,7 @@ defmodule PhilomenaMedia.Processors.Gif do
   @spec process(Result.t(), Path.t(), Processors.version_list()) :: Processors.edit_script()
   def process(analysis, file, versions) do
     duration = analysis.duration
-    preview = preview(duration, file)
+    {:ok, preview} = preview(duration, file)
     palette = palette(file)
 
     {:ok, intensities} = Intensities.file(preview)
@@ -38,10 +38,11 @@ defmodule PhilomenaMedia.Processors.Gif do
     [replace_original: optimize(file)]
   end
 
-  @spec intensities(Result.t(), Path.t()) :: Intensities.t()
+  @spec intensities(Result.t(), Path.t()) :: {:ok, Intensities.t()} | :error
   def intensities(analysis, file) do
-    {:ok, intensities} = Intensities.file(preview(analysis.duration, file))
-    intensities
+    with {:ok, preview} <- preview(analysis.duration, file) do
+      Intensities.file(preview)
+    end
   end
 
   defp optimize(file) do
@@ -55,9 +56,13 @@ defmodule PhilomenaMedia.Processors.Gif do
   defp preview(duration, file) do
     preview = Briefly.create!(extname: ".png")
 
-    {_output, 0} = Remote.cmd("mediathumb", [file, to_string(duration / 2), preview])
+    case Remote.cmd("mediathumb", [file, to_string(duration / 2), preview]) do
+      {_output, 0} ->
+        {:ok, preview}
 
-    preview
+      _ ->
+        :error
+    end
   end
 
   defp palette(file) do

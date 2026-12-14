@@ -34,10 +34,9 @@ defmodule PhilomenaMedia.Processors.Jpeg do
   @spec post_process(Result.t(), Path.t()) :: Processors.edit_script()
   def post_process(_analysis, _file), do: []
 
-  @spec intensities(Result.t(), Path.t()) :: Intensities.t()
+  @spec intensities(Result.t(), Path.t()) :: {:ok, Intensities.t()} | :error
   def intensities(_analysis, file) do
-    {:ok, intensities} = Intensities.file(file)
-    intensities
+    Intensities.file(file)
   end
 
   defp strip(file) do

@@ -3,6 +3,7 @@ defmodule PhilomenaWeb.GalleryController do
 
   alias PhilomenaWeb.ImageScope
   alias PhilomenaWeb.NotificationCountPlug
+  alias PhilomenaWeb.MarkdownRenderer
   alias Philomena.Galleries
 
   action_fallback PhilomenaWeb.FallbackController
@@ -46,6 +47,7 @@ defmodule PhilomenaWeb.GalleryController do
          ) do
       {:ok, page} ->
         gallery_json = JSON.encode!(Enum.map(page.gallery_images, &elem(&1, 0).id))
+        description = MarkdownRenderer.render_one(%{body: page.gallery.description || ""}, conn)
 
         # The page load clears the gallery notification, so the header ticker
         # must be re-read afterwards.
@@ -57,6 +59,7 @@ defmodule PhilomenaWeb.GalleryController do
           title: "Showing Gallery",
           layout_class: "layout--wide",
           watching: page.watching,
+          description: description,
           gallery: page.gallery,
           gallery_prev: page.gallery_prev,
           gallery_next: page.gallery_next,

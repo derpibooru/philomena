@@ -26,9 +26,9 @@ input[type="checkbox"].fancy-checkbox {
 }
 
 .fancy-checkbox:checked:after {
-  content: "";
+  content: "\f00c";
   color: var(--foreground-color);
-  font-family: var(--fa-style-family, "Font Awesome 6 Free");
+  font-family: var(--fa-style-family, "Font Awesome 7 Free");
   font-weight: var(--fa-style, 900);
   text-align: center;
   line-height: calc(var(--checkbox-size) - var(--checkbox-border-width) * 2);

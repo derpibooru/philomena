@@ -29,7 +29,7 @@ defmodule PhilomenaMedia.Processors.Webm do
     dimensions = analysis.dimensions
     duration = analysis.duration
     stripped = strip(file)
-    preview = preview(duration, stripped)
+    {:ok, preview} = preview(duration, stripped)
     decoder = select_decoder(file)
     mp4 = scale_mp4_only(decoder, stripped, dimensions, dimensions)
 
@@ -48,18 +48,23 @@ defmodule PhilomenaMedia.Processors.Webm do
   @spec post_process(Result.t(), Path.t()) :: Processors.edit_script()
   def post_process(_analysis, _file), do: []
 
-  @spec intensities(Result.t(), Path.t()) :: Intensities.t()
+  @spec intensities(Result.t(), Path.t()) :: {:ok, Intensities.t()} | :error
   def intensities(analysis, file) do
-    {:ok, intensities} = Intensities.file(preview(analysis.duration, file))
-    intensities
+    with {:ok, preview} <- preview(analysis.duration, file) do
+      Intensities.file(preview)
+    end
   end
 
   defp preview(duration, file) do
     preview = Briefly.create!(extname: ".png")
 
-    {_output, 0} = Remote.cmd("mediathumb", [file, to_string(duration / 2), preview])
+    case Remote.cmd("mediathumb", [file, to_string(duration / 2), preview]) do
+      {_output, 0} ->
+        {:ok, preview}
 
-    preview
+      _ ->
+        :error
+    end
   end
 
   defp strip(file) do

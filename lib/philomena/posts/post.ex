@@ -29,6 +29,7 @@ defmodule Philomena.Posts.Post do
     field :approved, :boolean, default: true
     field :became_unapproved?, :boolean, virtual: true, default: false
     field :became_approved?, :boolean, virtual: true, default: false
+    field :close_reports, :boolean, virtual: true, default: true
 
     timestamps(inserted_at: :created_at, type: :utc_datetime)
   end
@@ -83,7 +84,7 @@ defmodule Philomena.Posts.Post do
 
   def hide_changeset(post, attrs, user) do
     post
-    |> cast(attrs, [:deletion_reason])
+    |> cast(attrs, [:deletion_reason, :close_reports])
     |> put_change(:hidden_from_users, true)
     |> put_change(:deleted_by_id, user.id)
     |> validate_required([:deletion_reason])
@@ -112,6 +113,11 @@ defmodule Philomena.Posts.Post do
     |> change()
     |> validate_undestroyed()
     |> Approval.approve_changeset()
+  end
+
+  @doc false
+  def anonymous_changeset(post, attrs) do
+    cast(post, attrs, [:anonymous])
   end
 
   defp validate_hidden(changeset) do

@@ -49,7 +49,11 @@ defmodule Philomena.Posts do
   end
 
   defp notify_post(_repo, %{post: post, locked_topic: topic}) do
-    Notifications.broadcast_forum_post(post.user, topic, post)
+    if post.approved do
+      Notifications.broadcast_forum_post(post.user, topic, post)
+    else
+      {:ok, 0}
+    end
   end
 
   defp broadcast_post_creation(%{forum: forum, topic: topic, post: post}) do
@@ -89,8 +93,8 @@ defmodule Philomena.Posts do
   The callback receives the transaction changes and returns the post to
   inspect. If `became_unapproved?` is true, the post author's approved-post
   count is decremented and an Approval report is created. If
-  `became_approved?` is true, the count is incremented again. Otherwise no
-  steps are added.
+  `became_approved?` is true, the count is restored and open system Approval reports
+  are closed. Otherwise no steps are added.
 
   ## Examples
 
@@ -98,8 +102,8 @@ defmodule Philomena.Posts do
       %Multi{}
 
   """
-  @spec put_approval_report(Multi.t(), (Multi.changes() -> Post.t())) :: Multi.t()
-  def put_approval_report(%Multi{} = multi, post_callback)
+  @spec put_approval_report(Multi.t(), Actor.t(), (Multi.changes() -> Post.t())) :: Multi.t()
+  def put_approval_report(%Multi{} = multi, %Actor{} = actor, post_callback)
       when is_function(post_callback, 1) do
     Multi.merge(multi, fn changes ->
       post = post_callback.(changes)
@@ -116,7 +120,9 @@ defmodule Philomena.Posts do
           )
 
         post.became_approved? ->
-          UserStatistics.put_increment(Multi.new(), post.user_id, :posts_count)
+          Multi.new()
+          |> UserStatistics.put_increment(post.user_id, :posts_count)
+          |> Reports.put_close_approval_reports(actor.user, post_id: post.id)
 
         true ->
           Multi.new()
@@ -312,7 +318,7 @@ defmodule Philomena.Posts do
       |> Topics.maybe_subscribe_on(:locked_topic, creator, :watch_on_reply)
       |> Multi.run(:notification, &notify_post/2)
       |> UserStatistics.put_increment(creator, :posts_count)
-      |> put_approval_report(fn %{post: post} -> post end)
+      |> put_approval_report(actor, fn %{post: post} -> post end)
       |> put_reindex_post()
       |> Multi.transact()
       |> case do
@@ -383,7 +389,7 @@ defmodule Philomena.Posts do
   `actor`'s write access is verified first, before the same load-and-authorize chain
   `load_post_for_edit/4` uses (see `load_editable_post/4`). The edit is then applied
   by `update_post/5`, recording a version attributed to `actor`'s user; an unapproved
-  result is reported for containing external links (an approved result is a no-op).
+  result is reported for containing external links (regaining approval closes those reports).
 
   ## Return shapes
 
@@ -428,8 +434,21 @@ defmodule Philomena.Posts do
       |> Multi.update(:post, fn %{locked_post: post} ->
         Post.changeset(post, params, DateTime.utc_now(:second))
       end)
+      |> Multi.merge(fn %{locked_post: old, post: new} = changes ->
+        # Refresh the topic and forum last post on change in eligibility
+        # for last post status.
+        if old.approved != new.approved do
+          Multi.new()
+          |> Multi.put(:edited_topic, changes.locked_topic)
+          |> Multi.put(:edited_forum, changes.locked_forum)
+          |> Topics.put_refresh_last_post(:edited_topic)
+          |> Forums.put_refresh_last_post(:edited_forum)
+        else
+          Multi.new()
+        end
+      end)
       |> Versions.record_edit(:version, :locked_post, :post, actor)
-      |> put_approval_report(fn %{post: post} -> post end)
+      |> put_approval_report(actor, fn %{post: post} -> post end)
       |> put_reindex_post()
       |> Multi.transact()
       |> case do
@@ -491,7 +510,13 @@ defmodule Philomena.Posts do
       |> Multi.update(:post, fn %{locked_post: post} ->
         Post.hide_changeset(post, params, user)
       end)
-      |> Reports.put_close_reports(:reports, user, post_id: post_id)
+      |> Multi.merge(fn
+        %{post: %{close_reports: true}} ->
+          Reports.put_close_reports(Multi.new(), :reports, user, post_id: post_id)
+
+        _ ->
+          Multi.new()
+      end)
       |> Games.put_remove_points(fn %{post: post} -> post.user_id end, 4)
       |> Topics.put_refresh_last_post()
       |> Forums.put_refresh_last_post()
@@ -669,9 +694,9 @@ defmodule Philomena.Posts do
   @doc """
   Approves the post named by `post_id`, on behalf of `actor`.
 
-  The post is authorized for `:approve`. On success, the post's associated
-  reports are closed, the author's forum post count is incremented, the post
-  is reindexed, and a moderation log is written attributing the approval to `actor`.
+  The post is authorized for `:approve`. Approval closes approval reports,
+  increments the author's forum post count, reindexes the post, and writes a
+  moderation log attributing the approval to `actor`.
 
   The post is loaded (and returned) with its `:topic` and the topic's `:forum`
   preloaded so the caller can reuse them for either outcome. A failed approval
@@ -708,7 +733,9 @@ defmodule Philomena.Posts do
         :approve
       )
       |> Multi.update(:post, fn %{locked_post: post} -> Post.approve_changeset(post) end)
-      |> Reports.put_close_reports(:reports, user, post_id: post_id)
+      |> Topics.put_refresh_last_post()
+      |> Forums.put_refresh_last_post()
+      |> Reports.put_close_approval_reports(user, post_id: post_id)
       |> put_reindex_post()
       |> ModerationLogs.put_log(
         :moderation_log,
@@ -722,6 +749,67 @@ defmodule Philomena.Posts do
         end
       )
       |> UserStatistics.put_increment(fn %{post: post} -> post.user_id end, :posts_count)
+      |> Multi.transact()
+      |> case do
+        {:ok, %{post: %Post{} = post}} ->
+          {:ok, post}
+
+        {:error, :post, %Ecto.Changeset{} = changeset, _changes} ->
+          {:error, changeset}
+
+        error ->
+          map_lock_errors(error)
+      end
+    end
+  end
+
+  @doc """
+  Updates the anonymity flag of the post named by `post_id`, on behalf of `actor`.
+
+  ## Examples
+
+      iex> update_post_anonymous(moderator_actor, "dis", "some-topic", "1", %{"anonymous" => "true"})
+      {:ok, %Post{}}
+
+      iex> update_post_anonymous(user_actor, "dis", "some-topic", "1", %{anonymous: true})
+      {:error, :unauthorized}
+
+      iex> update_post_anonymous(moderator_actor, "dis", "some-topic", "not-an-integer", %{})
+      {:error, :not_found}
+
+  """
+  @spec update_post_anonymous(Actor.t(), String.t(), String.t(), Loader.integer_id(), map()) ::
+          {:ok, Post.t()}
+          | {:error, :ban | :unauthorized | :not_found}
+          | {:error, Ecto.Changeset.t()}
+  def update_post_anonymous(%Actor{} = actor, forum_slug, topic_slug, post_id, params) do
+    with :ok <- verify_write_access(actor),
+         {:ok, post_id} <- Loader.parse_id(post_id) do
+      Multi.new()
+      |> put_forum_and_topic_and_post_locks(
+        actor,
+        forum_slug,
+        :show,
+        topic_slug,
+        :show,
+        post_id,
+        :update_anonymous
+      )
+      |> Multi.update(:post, fn %{locked_post: post} ->
+        Post.anonymous_changeset(post, params)
+      end)
+      |> put_reindex_post()
+      |> ModerationLogs.put_log(
+        :moderation_log,
+        actor,
+        fn %{locked_topic: topic, post: post} ->
+          {
+            "Topic.Post.Anonymous:update",
+            Paths.forum_post_path(post),
+            "Updated anonymity for post ##{post.id} in topic '#{topic.title}'"
+          }
+        end
+      )
       |> Multi.transact()
       |> case do
         {:ok, %{post: %Post{} = post}} ->

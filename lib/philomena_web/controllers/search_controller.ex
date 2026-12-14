@@ -15,6 +15,7 @@ defmodule PhilomenaWeb.SearchController do
           title: "Searching for #{params["q"]}",
           images: images,
           tags: TagInfoRenderer.render_tag_info(tags, conn),
+          ignored_tag_list: Enum.map(tags, & &1.id),
           search_query: params["q"],
           interactions: interactions,
           layout_class: "layout--wide"

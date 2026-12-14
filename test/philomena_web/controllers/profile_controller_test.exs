@@ -95,6 +95,7 @@ defmodule PhilomenaWeb.ProfileControllerTest do
       refute moderator_response =~ ~p"/admin/users/#{target}/api_key"
       refute moderator_response =~ ~p"/admin/users/#{target}/verification"
       refute moderator_response =~ ~p"/admin/users/#{target}/votes"
+      refute moderator_response =~ ~p"/admin/users/#{target}/wipe"
       refute moderator_response =~ ~p"/admin/users/#{target}/erase/new"
       assert moderator_response =~ ~p"/profiles/#{target}/tag_changes/revert"
 
@@ -116,6 +117,10 @@ defmodule PhilomenaWeb.ProfileControllerTest do
 
       assert admin_response =~ ~p"/admin/donations/user/#{target}"
       assert admin_response =~ ~p"/admin/users/#{target}/edit"
+      assert admin_response =~ ~p"/admin/users/#{target}/wipe?scope=account_and_pii"
+      assert admin_response =~ ~s(href="#{~p"/admin/users/#{target}/wipe?scope=account"}")
+      assert admin_response =~ "Wipe account and PII"
+      assert admin_response =~ "Wipe account</span>"
     end
 
     test "discloses profile moderation metadata only to staff", %{conn: conn} do
@@ -285,31 +290,6 @@ defmodule PhilomenaWeb.ProfileControllerTest do
 
       assert Phoenix.Flash.get(conn.assigns.flash, :error) ==
                "Couldn't find what you were looking for!"
-    end
-
-    test "hides a deactivated profile from the public but not from moderators", %{conn: conn} do
-      user = deactivated_user_fixture()
-
-      public_conn = get(conn, ~p"/profiles/#{user}")
-
-      assert redirected_to(public_conn) == "/"
-
-      assert Phoenix.Flash.get(public_conn.assigns.flash, :error) ==
-               "Couldn't find what you were looking for!"
-
-      moderator_response =
-        html_response(
-          get(log_in_user(conn, moderator_user_fixture()), ~p"/profiles/#{user}"),
-          200
-        )
-
-      assert moderator_response =~ user.name
-      assert moderator_response =~ ~p"/profiles/#{user}/ip_history"
-
-      admin_response =
-        html_response(get(log_in_user(conn, admin_user_fixture()), ~p"/profiles/#{user}"), 200)
-
-      assert admin_response =~ "Reactivate Account"
     end
   end
 end

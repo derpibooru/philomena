@@ -31,7 +31,6 @@ defmodule Philomena.ArtistLinks do
   defp load_authorized_profile(%Actor{} = actor, action, slug) do
     User
     |> where(slug: ^slug)
-    |> where([u], is_nil(u.deleted_at))
     |> Loader.one_and_authorize(actor, action)
   end
 
@@ -472,6 +471,14 @@ defmodule Philomena.ArtistLinks do
           {:error, changeset}
       end
     end
+  end
+
+  @doc """
+  Removes all of the user's artist links, regardless of verification or visibility.
+  """
+  @spec put_wipe_user_links(Multi.t(), integer()) :: Multi.t()
+  def put_wipe_user_links(%Multi{} = multi, user_id) do
+    Multi.delete_all(multi, :artist_links, where(ArtistLink, user_id: ^user_id))
   end
 
   @doc """
