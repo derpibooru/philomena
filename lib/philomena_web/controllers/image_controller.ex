@@ -51,7 +51,14 @@ defmodule PhilomenaWeb.ImageController do
     rendered = MarkdownRenderer.render_collection(page.comments.entries, conn)
     comments = %{page.comments | entries: Enum.zip(page.comments.entries, rendered)}
 
-    description = MarkdownRenderer.render_one(%{body: image.description}, conn)
+    [description, scratchpad] =
+      MarkdownRenderer.render_collection(
+        [
+          %{body: image.description},
+          %{body: image.scratchpad || ""}
+        ],
+        conn
+      )
 
     assigns = [
       image: image,
@@ -68,6 +75,7 @@ defmodule PhilomenaWeb.ImageController do
       uploader_changeset: page.uploader_changeset,
       user_galleries: page.user_galleries,
       description: description,
+      scratchpad: scratchpad,
       interactions: page.interactions,
       watching: page.watching,
       can_interact: page.can_interact,

@@ -23,7 +23,7 @@
 
     = if manages_tags?(@conn) and present?(@tag.mod_notes) do
       strong.comment_deleted> Mod notes:
-      = @tag.mod_notes
+      = @mod_notes
       br
 
     = if Enum.any?(@tag.aliases) do

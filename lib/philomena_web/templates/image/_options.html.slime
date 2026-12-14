@@ -91,7 +91,7 @@
           i.far.fa-edit
         = if present?(@image.scratchpad) do
           strong> Mod notes:
-          = escape_nl2br @image.scratchpad
+          = @scratchpad
         - else
           em No mod notes present
 

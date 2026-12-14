@@ -2,6 +2,7 @@ defmodule PhilomenaWeb.DuplicateReportController do
   use PhilomenaWeb, :controller
 
   alias Philomena.DuplicateReports
+  alias PhilomenaWeb.DuplicateReportRenderer
 
   action_fallback PhilomenaWeb.FallbackController
 
@@ -12,6 +13,8 @@ defmodule PhilomenaWeb.DuplicateReportController do
              query_param(params, "dq"),
              conn.assigns.scrivener
            ) do
+      duplicate_reports = DuplicateReportRenderer.render(duplicate_reports, conn)
+
       render(conn, "index.html",
         title: "Duplicate Reports",
         duplicate_reports: duplicate_reports,
