@@ -254,9 +254,9 @@ defmodule Philomena.Users do
     end)
   end
 
-  defp put_rename_user_job(multi, [{:old_name, old_name}]) do
-    Multi.on_commit(multi, fn %{user: user} ->
-      Exq.enqueue(Exq, "indexing", UserRenameWorker, [old_name, user.name])
+  defp put_rename_user_job(multi) do
+    Multi.on_commit(multi, fn %{locked_user: old, user: new} ->
+      Exq.enqueue(Exq, "indexing", UserRenameWorker, [old.name, new.name])
     end)
   end
 
@@ -1775,8 +1775,6 @@ defmodule Philomena.Users do
           {:ok, User.t()} | {:error, :ban | :unauthorized | Ecto.Changeset.t()}
   def update_name(%Actor{user: user} = actor, user_params) do
     with :ok <- verify_write_access(actor) do
-      old_name = user.name
-
       Multi.new()
       |> Multi.lock_one(:locked_user, user_lock_query(user))
       |> Multi.run(:authorize, fn _repo, %{locked_user: user} ->
@@ -1790,7 +1788,7 @@ defmodule Philomena.Users do
       end)
       |> UserNameChanges.record_rename(:name_change, user)
       |> put_reindex_user()
-      |> put_rename_user_job(old_name: old_name)
+      |> put_rename_user_job()
       |> Multi.transact()
       |> case do
         {:ok, %{user: %User{} = user}} ->
@@ -2239,6 +2237,7 @@ defmodule Philomena.Users do
       |> put_reindex_user()
       |> put_wipe_public_profile(user.id)
       |> put_erase_user_job(actor)
+      |> put_rename_user_job()
       |> Uploader.put_unpersist_old_upload(:user)
       |> Multi.transact()
       |> case do
@@ -2587,6 +2586,7 @@ defmodule Philomena.Users do
       end)
       |> put_wipe_public_profile(user.id)
       |> put_wipe_user_job(scope)
+      |> put_rename_user_job()
       |> put_reindex_user()
       |> Uploader.put_unpersist_old_upload(:user)
       |> Multi.transact()

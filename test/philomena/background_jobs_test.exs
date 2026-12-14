@@ -225,10 +225,11 @@ defmodule Philomena.BackgroundJobsTest do
       target = confirmed_user_fixture()
       spy(Exq)
 
-      assert {:ok, _} = Users.create_user_wipe(actor(admin), target.slug, :account)
+      assert {:ok, wiped} = Users.create_user_wipe(actor(admin), target.slug, :account)
 
       assert_enqueued("indexing", Philomena.IndexWorker, ["Users", "id", [target.id]])
       assert_enqueued("indexing", Philomena.UserWipeWorker, [target.id], 0)
+      assert_enqueued("indexing", Philomena.UserRenameWorker, [target.name, wiped.name])
     end
 
     test "vote, downvote, PII, rename, and erasure workflows enqueue exact arguments" do
@@ -240,12 +241,13 @@ defmodule Philomena.BackgroundJobsTest do
       assert {:ok, %User{id: ^target_id}} = Users.delete_user_downvotes(actor(admin), target.slug)
       assert {:ok, %User{id: ^target_id}} = Users.delete_user_votes(actor(admin), target.slug)
 
-      assert {:ok, %User{id: ^target_id}} =
+      assert {:ok, %User{id: ^target_id, name: wiped_name}} =
                Users.create_user_wipe(actor(admin), target.slug, :account_and_pii)
 
       assert_enqueued("indexing", Philomena.UserUnvoteWorker, [target_id, false])
       assert_enqueued("indexing", Philomena.UserUnvoteWorker, [target_id, true])
       assert_enqueued("indexing", Philomena.UserWipeWorker, [target_id])
+      assert_enqueued("indexing", Philomena.UserRenameWorker, [target.name, wiped_name])
 
       old_name = admin.name
       assert {:ok, renamed_admin} = Users.update_name(actor(admin), %{"name" => "renamed admin"})
@@ -259,6 +261,7 @@ defmodule Philomena.BackgroundJobsTest do
       erased_id = erased.id
 
       assert_enqueued("indexing", Philomena.UserEraseWorker, [target_id, admin_id])
+      assert_enqueued("indexing", Philomena.UserRenameWorker, [target.name, erased.name])
       assert_enqueued("indexing", Philomena.IndexWorker, ["Users", "id", [erased_id]], 2)
     end
   end
