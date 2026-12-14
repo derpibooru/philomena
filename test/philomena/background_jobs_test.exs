@@ -220,6 +220,17 @@ defmodule Philomena.BackgroundJobsTest do
   end
 
   describe "user maintenance jobs" do
+    test "an account-only wipe reindexes the user without queuing attribution cleanup" do
+      admin = admin_user_fixture()
+      target = confirmed_user_fixture()
+      spy(Exq)
+
+      assert {:ok, _} = Users.create_user_wipe(actor(admin), target.slug, :account)
+
+      assert_enqueued("indexing", Philomena.IndexWorker, ["Users", "id", [target.id]])
+      assert_enqueued("indexing", Philomena.UserWipeWorker, [target.id], 0)
+    end
+
     test "vote, downvote, PII, rename, and erasure workflows enqueue exact arguments" do
       admin = admin_user_fixture()
       target = user_fixture(name: "background target")
@@ -228,7 +239,9 @@ defmodule Philomena.BackgroundJobsTest do
 
       assert {:ok, %User{id: ^target_id}} = Users.delete_user_downvotes(actor(admin), target.slug)
       assert {:ok, %User{id: ^target_id}} = Users.delete_user_votes(actor(admin), target.slug)
-      assert {:ok, %User{id: ^target_id}} = Users.create_user_wipe(actor(admin), target.slug)
+
+      assert {:ok, %User{id: ^target_id}} =
+               Users.create_user_wipe(actor(admin), target.slug, :account_and_pii)
 
       assert_enqueued("indexing", Philomena.UserUnvoteWorker, [target_id, false])
       assert_enqueued("indexing", Philomena.UserUnvoteWorker, [target_id, true])

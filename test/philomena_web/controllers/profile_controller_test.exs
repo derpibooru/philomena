@@ -95,6 +95,7 @@ defmodule PhilomenaWeb.ProfileControllerTest do
       refute moderator_response =~ ~p"/admin/users/#{target}/api_key"
       refute moderator_response =~ ~p"/admin/users/#{target}/verification"
       refute moderator_response =~ ~p"/admin/users/#{target}/votes"
+      refute moderator_response =~ ~p"/admin/users/#{target}/wipe"
       refute moderator_response =~ ~p"/admin/users/#{target}/erase/new"
       assert moderator_response =~ ~p"/profiles/#{target}/tag_changes/revert"
 
@@ -116,6 +117,10 @@ defmodule PhilomenaWeb.ProfileControllerTest do
 
       assert admin_response =~ ~p"/admin/donations/user/#{target}"
       assert admin_response =~ ~p"/admin/users/#{target}/edit"
+      assert admin_response =~ ~p"/admin/users/#{target}/wipe?scope=account_and_pii"
+      assert admin_response =~ ~s(href="#{~p"/admin/users/#{target}/wipe?scope=account"}")
+      assert admin_response =~ "Wipe account and PII"
+      assert admin_response =~ "Wipe account</span>"
     end
 
     test "discloses profile moderation metadata only to staff", %{conn: conn} do

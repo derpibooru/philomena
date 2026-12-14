@@ -2073,17 +2073,57 @@ defmodule Philomena.UsersTest do
     end
   end
 
-  describe "create_user_wipe/2" do
-    test "an admin queues the PII wipe and logs it" do
+  describe "create_user_wipe/3" do
+    test "wipes the account and logs the queued PII wipe" do
       target = managed_target()
 
-      assert {:ok, user} = Users.create_user_wipe(actor(admin_user_fixture()), target.slug)
+      assert {:ok, user} =
+               Users.create_user_wipe(actor(admin_user_fixture()), target.slug, :account_and_pii)
+
       assert user.id == target.id
+      assert user.deleted_at
+      assert user.slug == Philomena.Slug.slug(user.name)
+      refute user.name == target.name
+      refute user.email == target.email
 
       log = last_moderation_log()
       assert log.type == "Admin.User.Wipe:create"
-      assert log.body == "Wiped PII for #{target.name}"
+      assert log.body == "Wiped account of #{target.name} and queued PII wipe"
       assert log.subject_path == Paths.profile_path(user)
+    end
+
+    test "an account-only wipe clears the public profile and retains attribution" do
+      admin = admin_user_fixture()
+      target = user_with_avatar_fixture()
+      ip = user_ip_fixture(target)
+      fingerprint = user_fingerprint_fixture(target)
+      commission = commission_fixture(target)
+
+      assert {:ok, _} =
+               Users.update_profile_description(actor(target), target.slug, %{
+                 description: "About me",
+                 personal_title: "Artist"
+               })
+
+      assert {:ok, user} = Users.create_user_wipe(actor(admin), target.slug, :account)
+      wiped = Repo.reload!(target)
+      assert wiped.id == user.id
+      assert wiped.deleted_at
+      assert wiped.deleted_by_user_id == admin.id
+      assert wiped.name =~ ~r/^deactivated_/
+      assert wiped.slug == Philomena.Slug.slug(wiped.name)
+      assert wiped.email != target.email
+      refute wiped.avatar
+      refute wiped.description
+      refute wiped.personal_title
+      refute Repo.reload(commission)
+      assert Repo.reload!(ip).ip == ip.ip
+      assert Repo.reload!(fingerprint).fingerprint == fingerprint.fingerprint
+
+      log = last_moderation_log()
+      assert log.type == "Admin.User.Wipe:create"
+      assert log.body == "Wiped account of #{target.name}"
+      assert log.subject_path == Paths.profile_path(wiped)
     end
 
     test "removes awards, commission, and items" do
@@ -2096,7 +2136,8 @@ defmodule Philomena.UsersTest do
       item = commission_item_fixture(commission)
       other_commission = commission_fixture(other)
 
-      assert {:ok, _user} = Users.create_user_wipe(actor(admin_user_fixture()), target.slug)
+      assert {:ok, _user} =
+               Users.create_user_wipe(actor(admin_user_fixture()), target.slug, :account)
 
       refute Repo.reload(received)
       refute Repo.reload(commission)
@@ -2109,12 +2150,12 @@ defmodule Philomena.UsersTest do
     test "a plain moderator is rejected" do
       target = managed_target()
 
-      assert Users.create_user_wipe(actor(moderator_user_fixture()), target.slug) ==
+      assert Users.create_user_wipe(actor(moderator_user_fixture()), target.slug, :account) ==
                {:error, :unauthorized}
     end
 
     test "an admin naming an unknown slug gets not-found" do
-      assert Users.create_user_wipe(actor(admin_user_fixture()), "no-such-user") ==
+      assert Users.create_user_wipe(actor(admin_user_fixture()), "no-such-user", :account_and_pii) ==
                {:error, :not_found}
     end
   end

@@ -246,7 +246,9 @@ defmodule Philomena.Users do
     end)
   end
 
-  defp put_wipe_user_job(multi) do
+  defp put_wipe_user_job(multi, :account), do: multi
+
+  defp put_wipe_user_job(multi, :account_and_pii) do
     Multi.on_commit(multi, fn %{user: user} ->
       Exq.enqueue(Exq, "indexing", UserWipeWorker, [user.id])
     end)
@@ -2541,26 +2543,30 @@ defmodule Philomena.Users do
 
   @doc group: "Administration"
   @doc """
-  Performs an account wipe for the user named by `slug`, on behalf of `actor`.
+  Deactivates the user named by `slug`, replaces their name and email, and
+  removes their avatar and public profile.
 
-  Write access is checked before lookup. Missing targets are `{:error, :not_found}`.
-  Real targets are authorized for `:wipe`. On success a background job wipes the
-  user's personally identifying information and a moderation log is written.
+  The default `:account_and_pii` scope also queues a background job to scrub
+  IP addresses and fingerprints after commit. Use `:account` to retain them.
 
-  Returns `{:ok, user}`.
+  Both scopes require `:wipe` permission and record the action in the moderation log.
 
   ## Examples
 
       iex> create_user_wipe(actor, "somebody")
       {:ok, %User{}}
 
+      iex> create_user_wipe(actor, "another-user", :account)
+      {:ok, %User{}}
+
       iex> create_user_wipe(actor, "missing")
       {:error, :not_found}
 
   """
-  @spec create_user_wipe(Actor.t(), String.t()) ::
+  @spec create_user_wipe(Actor.t(), String.t(), :account | :account_and_pii) ::
           {:ok, User.t()} | {:error, :ban | :unauthorized | :not_found}
-  def create_user_wipe(%Actor{} = actor, slug) do
+  def create_user_wipe(%Actor{} = actor, slug, scope)
+      when scope in [:account, :account_and_pii] do
     with :ok <- verify_write_access(actor),
          {:ok, user} <- load_user_by_slug(actor, :wipe, slug) do
       Multi.new()
@@ -2570,11 +2576,17 @@ defmodule Philomena.Users do
         |> User.remove_avatar_changeset()
         |> User.wipe_changeset(actor.user)
       end)
-      |> ModerationLogs.put_log(:moderation_log, actor, fn %{user: wiped} ->
-        {"Admin.User.Wipe:create", Paths.profile_path(wiped), "Wiped account of #{user.name}"}
+      |> ModerationLogs.put_log(:moderation_log, actor, fn %{locked_user: original, user: wiped} ->
+        body =
+          case scope do
+            :account -> "Wiped account of #{original.name}"
+            :account_and_pii -> "Wiped account of #{original.name} and queued PII wipe"
+          end
+
+        {"Admin.User.Wipe:create", Paths.profile_path(wiped), body}
       end)
       |> put_wipe_public_profile(user.id)
-      |> put_wipe_user_job()
+      |> put_wipe_user_job(scope)
       |> put_reindex_user()
       |> Uploader.put_unpersist_old_upload(:user)
       |> Multi.transact()

@@ -20,10 +20,8 @@ defmodule Philomena.Users.UserWipe do
   @wipe_fp "ffff"
 
   @doc """
-  Replaces a user's stored IPs, fingerprints, and email with erased values.
-
-  Attribution-bearing rows are updated in batches and the user search
-  document is reindexed afterward.
+  Scrubs IP addresses and fingerprints from the user's contributions in
+  batches and deletes their IP and fingerprint history.
 
   ## Examples
 
