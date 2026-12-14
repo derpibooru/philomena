@@ -430,6 +430,26 @@ defmodule Philomena.Channels do
   end
 
   @doc """
+  Removes channels whose artist tag is verified by the user being wiped.
+  Run this before deleting the user's artist links.
+  """
+  @spec put_wipe_user_channels(Multi.t(), integer()) :: Multi.t()
+  def put_wipe_user_channels(%Multi{} = multi, user_id) do
+    tags =
+      from tag in Tags.Tag,
+        join: link in assoc(tag, :verified_links),
+        where: link.user_id == ^user_id,
+        order_by: tag.id,
+        select: tag.id
+
+    multi
+    |> Multi.lock_all(:artist_tag_ids, tags)
+    |> Multi.delete_all(:channels, fn %{artist_tag_ids: tag_ids} ->
+      where(Channel, [c], c.associated_artist_tag_id in ^tag_ids)
+    end)
+  end
+
+  @doc """
   Repoints artist associations from an aliased tag to its target inside `multi`.
   """
   @spec put_replace_artist_tag(Multi.t(), Multi.name(), integer(), integer()) :: Multi.t()

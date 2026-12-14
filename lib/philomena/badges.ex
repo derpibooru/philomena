@@ -516,6 +516,14 @@ defmodule Philomena.Badges do
   end
 
   @doc """
+  Removes all awards received by the user during a PII wipe.
+  """
+  @spec put_wipe_user_awards(Multi.t(), integer()) :: Multi.t()
+  def put_wipe_user_awards(%Multi{} = multi, user_id) do
+    Multi.delete_all(multi, :awards, where(Award, user_id: ^user_id))
+  end
+
+  @doc """
   Adds the automatic "Artist" badge award for a verified artist link to `multi`.
 
   The underlying award operation returns `{:ok, award}`, `{:ok, nil}`, or

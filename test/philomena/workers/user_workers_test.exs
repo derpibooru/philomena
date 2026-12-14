@@ -56,11 +56,8 @@ defmodule Philomena.UserWorkersTest do
         fingerprint: "worker-fingerprint"
       )
 
-    assert %User{id: user_id} = UserWipeWorker.perform(user.id)
-    assert user_id == user.id
+    UserWipeWorker.perform(user.id)
 
-    wiped_user = Repo.reload!(user)
-    assert wiped_user.email =~ ~r/^deactivated[0-9a-f]{32}@example\.com$/
     refute Repo.exists?(from ip in UserIp, where: ip.user_id == ^user.id)
     refute Repo.exists?(from fp in UserFingerprint, where: fp.user_id == ^user.id)
 

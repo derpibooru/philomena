@@ -15,39 +15,29 @@ defmodule Philomena.Users.UserWipe do
   alias Philomena.TagChanges
   alias Philomena.UserIps
   alias Philomena.UserFingerprints
-  alias Philomena.Users
-  alias Philomena.Users.User
 
   @wipe_ip %Postgrex.INET{address: {127, 0, 1, 1}, netmask: 32}
   @wipe_fp "ffff"
 
   @doc """
-  Replaces a user's stored IPs, fingerprints, and email with erased values.
-
-  A missing ID is an invariant violation and raises. Attribution-bearing rows
-  are updated in batches and the user search document is reindexed afterward.
+  Scrubs IP addresses and fingerprints from the user's contributions in
+  batches and deletes their IP and fingerprint history.
 
   ## Examples
 
       iex> UserWipe.perform(user.id)
-      %User{}
+      :ok
+
   """
-  @spec perform(integer()) :: User.t()
+  @spec perform(integer()) :: :ok
   def perform(user_id) do
-    user = Users.fetch_user_for_worker!(user_id)
-
-    random_hex = :crypto.strong_rand_bytes(16) |> Base.encode16(case: :lower)
-
-    Comments.wipe_user_attribution!(user.id, @wipe_ip, @wipe_fp)
-    Images.wipe_user_attribution!(user.id, @wipe_ip, @wipe_fp)
-    Posts.wipe_user_attribution!(user.id, @wipe_ip, @wipe_fp)
-    Reports.wipe_user_attribution!(user.id, @wipe_ip, @wipe_fp)
-    SourceChanges.wipe_user_attribution!(user.id, @wipe_ip, @wipe_fp)
-    TagChanges.wipe_user_attribution!(user.id, @wipe_ip, @wipe_fp)
-    UserIps.delete_for_user!(user.id)
-    UserFingerprints.delete_for_user!(user.id)
-    Users.replace_email_for_wipe!(user.id, "deactivated#{random_hex}@example.com")
-
-    Users.reindex_user(user)
+    Comments.wipe_user_attribution!(user_id, @wipe_ip, @wipe_fp)
+    Images.wipe_user_attribution!(user_id, @wipe_ip, @wipe_fp)
+    Posts.wipe_user_attribution!(user_id, @wipe_ip, @wipe_fp)
+    Reports.wipe_user_attribution!(user_id, @wipe_ip, @wipe_fp)
+    SourceChanges.wipe_user_attribution!(user_id, @wipe_ip, @wipe_fp)
+    TagChanges.wipe_user_attribution!(user_id, @wipe_ip, @wipe_fp)
+    UserIps.delete_for_user!(user_id)
+    UserFingerprints.delete_for_user!(user_id)
   end
 end

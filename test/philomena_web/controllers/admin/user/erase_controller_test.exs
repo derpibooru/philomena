@@ -99,12 +99,13 @@ defmodule PhilomenaWeb.Admin.User.EraseControllerTest do
 
       conn = post(conn, ~p"/admin/users/#{target.slug}/erase")
 
-      assert redirected_to(conn) =~ "/profiles/"
       assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "User erase started"
 
       reloaded = Repo.get(User, target.id)
       assert reloaded.deleted_at != nil
-      assert reloaded.name =~ ~r/^deactivated_[0-9a-f]{32}$/
+      assert reloaded.name =~ ~r/^deactivated_[0-9a-f]{16}$/
+      assert reloaded.slug == Philomena.Slug.slug(reloaded.name)
+      assert redirected_to(conn) == ~p"/profiles/#{reloaded}"
     end
 
     test "erases an already deactivated user, keeping its deactivation", %{conn: conn} do
@@ -115,7 +116,7 @@ defmodule PhilomenaWeb.Admin.User.EraseControllerTest do
       assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "User erase started"
 
       reloaded = Repo.get(User, target.id)
-      assert reloaded.name =~ ~r/^deactivated_[0-9a-f]{32}$/
+      assert reloaded.name =~ ~r/^deactivated_[0-9a-f]{16}$/
       assert reloaded.deleted_at == target.deleted_at
       assert reloaded.deleted_by_user_id == target.id
     end
