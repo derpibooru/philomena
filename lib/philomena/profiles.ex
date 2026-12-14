@@ -343,7 +343,7 @@ defmodule Philomena.Profiles do
   end
 
   @doc """
-  Loads a page of IP history for the active profile named by `slug`, plus other
+  Loads a page of IP history for the profile named by `slug`, plus other
   users seen on the IPs in that page.
 
   The profile is loaded and authorized for `:show_details`, then the actor is
@@ -366,7 +366,7 @@ defmodule Philomena.Profiles do
   end
 
   @doc """
-  Loads a page of fingerprint history for the active profile named by `slug`,
+  Loads a page of fingerprint history for the profile named by `slug`,
   plus other users seen with the fingerprints in that page.
 
   The profile is loaded and authorized for `:show_details`, then the actor is

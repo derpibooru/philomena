@@ -264,11 +264,10 @@ defmodule Philomena.Users do
 
   @doc group: "Public reads"
   @doc """
-  Loads the active profile named by integer `id` for `actor`, with public links
+  Loads the profile named by integer `id` for `actor`, with public links
   and badge awards preloaded.
 
-  Malformed, missing, and deactivated IDs are consistently not-found. A real
-  active user the actor may not show is unauthorized.
+  Malformed and missing IDs return `{:error, :not_found}`.
 
   ## Examples
 
@@ -282,18 +281,12 @@ defmodule Philomena.Users do
   @spec show_profile(Actor.t(), Loader.integer_id()) ::
           {:ok, User.t()} | {:error, :unauthorized | :not_found}
   def show_profile(%Actor{} = actor, id) do
-    User
-    |> where([user], is_nil(user.deleted_at))
-    |> Loader.fetch_and_authorize(actor, :show, id, public_links: :tag, awards: :badge)
+    Loader.fetch_and_authorize(User, actor, :show, id, public_links: :tag, awards: :badge)
   end
 
   @doc group: "Public reads"
   @doc """
-  Loads the visible profile named by `slug` for `actor`.
-
-  Missing profiles are not found. Deactivated profiles are not found unless the
-  actor may show user details. A real profile that the actor may not show is
-  unauthorized.
+  Loads the profile named by `slug` for `actor`.
 
   ## Examples
 
@@ -307,43 +300,32 @@ defmodule Philomena.Users do
   @spec load_profile(Actor.t(), String.t(), list()) ::
           {:ok, User.t()} | {:error, :unauthorized | :not_found}
   def load_profile(%Actor{} = actor, slug, preloads \\ []) do
-    query = where(User, [user], user.slug == ^slug)
-
-    query =
-      if authorize(actor, :show_details, %User{}) == :ok,
-        do: query,
-        else: where(query, [user], is_nil(user.deleted_at))
-
-    query
-    |> preload(^preloads)
-    |> Loader.one_and_authorize(actor, :show)
+    load_user_by_slug(actor, :show, slug, preloads)
   end
 
   @doc group: "Public reads"
   @doc """
-  Loads an active user by exact name for an actor-scoped cross-context lookup.
-
-  Conversations use this locator when resolving a recipient. Missing,
-  malformed, and deactivated recipients are always not found.
+  Loads a user by exact name for `actor`. Missing and malformed names return
+  `{:error, :not_found}`.
 
   ## Examples
 
-      iex> load_active_user_by_name(actor, "Somebody")
+      iex> load_user_by_name(actor, "Somebody")
       {:ok, %User{}}
 
-      iex> load_active_user_by_name(actor, "missing")
+      iex> load_user_by_name(actor, "missing")
       {:error, :not_found}
 
   """
-  @spec load_active_user_by_name(Actor.t(), term()) ::
+  @spec load_user_by_name(Actor.t(), term()) ::
           {:ok, User.t()} | {:error, :unauthorized | :not_found}
-  def load_active_user_by_name(%Actor{} = actor, name) when is_binary(name) do
+  def load_user_by_name(%Actor{} = actor, name) when is_binary(name) do
     User
-    |> where([user], user.name == ^name and is_nil(user.deleted_at))
+    |> where([user], user.name == ^name)
     |> Loader.one_and_authorize(actor, :show)
   end
 
-  def load_active_user_by_name(%Actor{}, _name), do: {:error, :not_found}
+  def load_user_by_name(%Actor{}, _name), do: {:error, :not_found}
 
   @doc group: "Public reads"
   @doc """

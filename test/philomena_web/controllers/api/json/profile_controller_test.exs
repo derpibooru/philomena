@@ -71,14 +71,6 @@ defmodule PhilomenaWeb.Api.Json.ProfileControllerTest do
       assert %{"user" => %{"role" => "user"}} = json_response(conn, 200)
     end
 
-    test "returns 404 for a deactivated user", %{conn: conn} do
-      user = deactivated_user_fixture()
-
-      conn = get(conn, ~p"/api/v1/json/profiles/#{user.id}")
-
-      assert json_response(conn, 404) == %{"error" => "Not found"}
-    end
-
     test "returns 404 for an unknown id", %{conn: conn} do
       conn = get(conn, ~p"/api/v1/json/profiles/#{0}")
 

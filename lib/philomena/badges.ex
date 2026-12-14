@@ -18,6 +18,7 @@ defmodule Philomena.Badges do
   alias Philomena.ModerationLogs
   alias Philomena.ModerationLogs.Paths
   alias Philomena.Repo
+  alias Philomena.Users
   alias Philomena.Users.User
 
   defp load_badge(actor, action, id) do
@@ -283,15 +284,8 @@ defmodule Philomena.Badges do
     |> Repo.all()
   end
 
-  defp load_authorized_profile(%Actor{} = actor, action, slug) do
-    User
-    |> where(slug: ^slug)
-    |> where([u], is_nil(u.deleted_at))
-    |> Loader.one_and_authorize(actor, action)
-  end
-
   defp load_scoped_award(%Actor{} = actor, action, slug, id) do
-    with {:ok, user} <- load_authorized_profile(actor, :show, slug) do
+    with {:ok, user} <- Users.load_profile(actor, slug) do
       Award
       |> where(user_id: ^user.id)
       |> preload([:user, :badge])
@@ -320,7 +314,7 @@ defmodule Philomena.Badges do
           | {:error, Authorization.write_error_reason() | :not_found}
   def new_award(%Actor{} = actor, slug) do
     with :ok <- verify_not_banned(actor),
-         {:ok, user} <- load_authorized_profile(actor, :show, slug),
+         {:ok, user} <- Users.load_profile(actor, slug),
          :ok <- authorize(actor, :new, Award) do
       {:ok, {user, Award.changeset(%Award{}), awardable_badges()}}
     end
@@ -354,7 +348,7 @@ defmodule Philomena.Badges do
           | {:error, Authorization.write_error_reason() | :not_found}
   def create_award(%Actor{user: creator} = actor, slug, attrs) do
     with :ok <- verify_write_access(actor),
-         {:ok, user} <- load_authorized_profile(actor, :show, slug),
+         {:ok, user} <- Users.load_profile(actor, slug),
          :ok <- authorize(actor, :create, Award) do
       award_changeset =
         %Award{awarded_by_id: creator.id, user_id: user.id}

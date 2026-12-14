@@ -209,9 +209,9 @@ defmodule Philomena.Conversations do
   @doc """
   Creates a conversation and its single initial message for `actor`.
 
-  Active recipients resolve through Users. Missing or deactivated recipients produce
-  a changeset validation error. Successful writes are rate-counted after commit. An
-  unapproved first message creates a system report.
+  Missing recipients produce a changeset validation error. Successful writes
+  are rate-counted after commit. An unapproved first message creates a system
+  report.
 
   ## Examples
 
@@ -231,7 +231,7 @@ defmodule Philomena.Conversations do
          :ok <- authorize(actor, :create, Conversation),
          {:ok, recipient_name} <- Conversation.recipient_name(params) do
       recipient =
-        case Users.load_active_user_by_name(actor, recipient_name) do
+        case Users.load_user_by_name(actor, recipient_name) do
           {:ok, user} -> user
           _ -> nil
         end

@@ -2902,7 +2902,7 @@ defmodule Philomena.Images do
 
       uploader =
         if username do
-          case Users.load_active_user_by_name(actor, username) do
+          case Users.load_user_by_name(actor, username) do
             {:ok, user} -> user
             _error -> nil
           end

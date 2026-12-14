@@ -31,7 +31,6 @@ defmodule Philomena.ArtistLinks do
   defp load_authorized_profile(%Actor{} = actor, action, slug) do
     User
     |> where(slug: ^slug)
-    |> where([u], is_nil(u.deleted_at))
     |> Loader.one_and_authorize(actor, action)
   end
 
