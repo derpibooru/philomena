@@ -266,10 +266,10 @@ defmodule Philomena.Users do
     end)
   end
 
-  defp put_wipe_public_profile(multi, user_id) do
+  defp put_wipe_public_profile(multi, %Actor{} = actor, user_id) do
     multi
     |> Badges.put_wipe_user_awards(user_id)
-    |> Commissions.put_wipe_user_commission(user_id)
+    |> Commissions.put_wipe_user_commission(actor, user_id)
     |> Channels.put_wipe_user_channels(user_id)
     |> ArtistLinks.put_wipe_user_links(user_id)
   end
@@ -2235,7 +2235,7 @@ defmodule Philomena.Users do
         {"Admin.User.Erase:create", Paths.profile_path(user), "Erased #{original.name}"}
       end)
       |> put_reindex_user()
-      |> put_wipe_public_profile(user.id)
+      |> put_wipe_public_profile(actor, user.id)
       |> put_erase_user_job(actor)
       |> put_rename_user_job()
       |> Uploader.put_unpersist_old_upload(:user)
@@ -2584,7 +2584,7 @@ defmodule Philomena.Users do
 
         {"Admin.User.Wipe:create", Paths.profile_path(wiped), body}
       end)
-      |> put_wipe_public_profile(user.id)
+      |> put_wipe_public_profile(actor, user.id)
       |> put_wipe_user_job(scope)
       |> put_rename_user_job()
       |> put_reindex_user()
