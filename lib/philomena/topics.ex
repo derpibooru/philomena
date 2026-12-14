@@ -425,7 +425,7 @@ defmodule Philomena.Topics do
       |> Forums.put_refresh_last_post()
       |> maybe_subscribe_on(:topic, creator, :watch_on_new_topic)
       |> Multi.run(:notification, &notify_topic/2)
-      |> Posts.put_approval_report(fn %{topic: %{posts: [post]}} -> post end)
+      |> Posts.put_approval_report(actor, fn %{topic: %{posts: [post]}} -> post end)
       |> Posts.put_reindex_posts_in_topic()
       |> Multi.transact()
       |> case do

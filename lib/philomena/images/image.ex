@@ -104,6 +104,7 @@ defmodule Philomena.Images.Image do
     field :source_change_count, :integer, virtual: true
 
     field :username, :string, virtual: true
+    field :close_reports, :boolean, virtual: true, default: true
 
     timestamps(inserted_at: :created_at, type: :utc_datetime)
   end
@@ -297,7 +298,7 @@ defmodule Philomena.Images.Image do
 
   def hide_changeset(image, attrs, user) do
     image
-    |> cast(attrs, [:deletion_reason])
+    |> cast(attrs, [:deletion_reason, :close_reports])
     |> validate_not_hidden()
     |> put_change(:deleter_id, user.id)
     |> put_change(:hidden_image_key, create_key())

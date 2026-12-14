@@ -28,6 +28,7 @@ defmodule Philomena.Comments.Comment do
     field :approved, :boolean, default: true
     field :became_unapproved?, :boolean, virtual: true, default: false
     field :became_approved?, :boolean, virtual: true, default: false
+    field :close_reports, :boolean, virtual: true, default: true
 
     timestamps(inserted_at: :created_at, type: :utc_datetime)
   end
@@ -69,7 +70,7 @@ defmodule Philomena.Comments.Comment do
 
   def hide_changeset(comment, attrs, user) do
     comment
-    |> cast(attrs, [:deletion_reason])
+    |> cast(attrs, [:deletion_reason, :close_reports])
     |> put_change(:hidden_from_users, true)
     |> put_change(:deleted_by_id, user.id)
     |> validate_required([:deletion_reason])

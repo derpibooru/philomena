@@ -95,7 +95,7 @@ defmodule Philomena.Comments do
     Multi.on_commit(multi, fn %{^step => comment} -> reindex_comment(comment) end)
   end
 
-  defp put_approval_report(%Multi{} = multi) do
+  defp put_approval_report(%Multi{} = multi, %Actor{} = actor) do
     Multi.merge(multi, fn %{comment: comment} ->
       cond do
         comment.became_unapproved? ->
@@ -109,7 +109,9 @@ defmodule Philomena.Comments do
           )
 
         comment.became_approved? ->
-          UserStatistics.put_increment(Multi.new(), comment.user_id, :comments_count)
+          Multi.new()
+          |> UserStatistics.put_increment(comment.user_id, :comments_count)
+          |> Reports.put_close_approval_reports(actor.user, comment_id: comment.id)
 
         true ->
           Multi.new()
@@ -414,7 +416,7 @@ defmodule Philomena.Comments do
       |> Images.maybe_subscribe_on(:locked_image, creator, :watch_on_reply)
       |> Images.put_reindex_image(:locked_image)
       |> UserStatistics.put_increment(creator, :comments_count)
-      |> put_approval_report()
+      |> put_approval_report(actor)
       |> put_reindex_comment()
       |> Multi.transact()
       |> case do
@@ -541,7 +543,7 @@ defmodule Philomena.Comments do
       |> Multi.lock_one(:original_comment, comment_query)
       |> Multi.update(:comment, comment_changeset)
       |> Versions.record_edit(:version, :original_comment, :comment, actor)
-      |> put_approval_report()
+      |> put_approval_report(actor)
       |> put_reindex_comment()
       |> Multi.transact()
       |> case do
@@ -632,7 +634,13 @@ defmodule Philomena.Comments do
       Multi.new()
       |> put_lock_image(actor, image.id, :show)
       |> Multi.update(:comment, changeset)
-      |> Reports.put_close_reports(:reports, user, comment_id: comment.id)
+      |> Multi.merge(fn
+        %{comment: %{close_reports: true}} ->
+          Reports.put_close_reports(Multi.new(), :reports, user, comment_id: comment.id)
+
+        _ ->
+          Multi.new()
+      end)
       |> ModerationLogs.put_log(
         :moderation_log,
         actor,
@@ -786,7 +794,7 @@ defmodule Philomena.Comments do
       |> Multi.update(:comment, fn %{locked_comment: comment} ->
         Comment.approve_changeset(comment)
       end)
-      |> Reports.put_close_reports(:reports, user, comment_id: comment.id)
+      |> Reports.put_close_approval_reports(user, comment_id: comment.id)
       |> ModerationLogs.put_log(
         :moderation_log,
         actor,

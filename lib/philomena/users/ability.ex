@@ -712,7 +712,7 @@ defimpl Canada.Can, for: Philomena.Users.User do
     do: true
 
   # Edit comments on images
-  def can?(%User{id: id}, action, %Comment{hidden_from_users: false, user_id: id})
+  def can?(%User{id: id}, action, %Comment{approved: true, hidden_from_users: false, user_id: id})
       when action in [:edit, :update],
       do: true
 
@@ -750,7 +750,7 @@ defimpl Canada.Can, for: Philomena.Users.User do
   # Create and edit posts
   def can?(%User{}, :create_post, %Topic{locked_at: nil, hidden_from_users: false}), do: true
 
-  def can?(%User{id: id}, action, %Post{hidden_from_users: false, user_id: id})
+  def can?(%User{id: id}, action, %Post{approved: true, hidden_from_users: false, user_id: id})
       when action in [:edit, :update],
       do: true
 

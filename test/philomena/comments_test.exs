@@ -374,23 +374,18 @@ defmodule Philomena.CommentsTest do
       assert Repo.get!(User, author.id).comments_count == before + 1
     end
 
-    test "approving closes the comment's open reports", %{image: image} do
-      {comment, _author} = unapproved_comment(image)
-      report = report_fixture(confirmed_user_fixture(), comment_id: comment.id)
+    test "approving closes only the comment's approval reports", %{image: image} do
+      {comment, author} = unapproved_comment(image)
+      moderator = moderator_user_fixture()
+      approval = Repo.get_by!(Report, comment_id: comment.id, system: true, open: true)
+      other = report_fixture(author, comment_id: comment.id)
 
-      assert report.open
-      assert report.state == "open"
+      assert {:ok, %Comment{approved: true}} =
+               Comments.create_comment_approve(actor(moderator), image.id, comment.id)
 
-      assert {:ok, _} =
-               Comments.create_comment_approve(
-                 actor(moderator_user_fixture()),
-                 "#{image.id}",
-                 "#{comment.id}"
-               )
-
-      closed = Repo.get!(Report, report.id)
-      refute closed.open
-      assert closed.state == "closed"
+      assert %Report{open: false, state: "closed", admin_id: admin_id} = Repo.reload!(approval)
+      assert admin_id == moderator.id
+      assert %Report{open: true, state: "open", admin_id: nil} = Repo.reload!(other)
     end
 
     # Repeated approval fails and does not increment the author's count a second time.
@@ -682,6 +677,41 @@ defmodule Philomena.CommentsTest do
       reloaded = Repo.reload!(comment)
       assert reloaded.hidden_from_users
       assert reloaded.deletion_reason == "Spam"
+    end
+
+    test "closes reports by default and when close_reports is true", %{image: image} do
+      moderator = moderator_user_fixture()
+
+      for attrs <- [%{}, %{"close_reports" => "true"}] do
+        comment = visible_comment(image)
+        report = report_fixture(comment_id: comment.id)
+        params = Map.put(attrs, "deletion_reason", "Spam")
+
+        assert {:ok, _} =
+                 Comments.create_comment_hide(actor(moderator), image.id, comment.id, params)
+
+        assert Repo.reload!(comment).hidden_from_users
+
+        closed = Repo.reload!(report)
+        refute closed.open
+        assert closed.state == "closed"
+        assert closed.admin_id == moderator.id
+      end
+    end
+
+    test "hides the comment and leaves reports open when close_reports is false", %{image: image} do
+      moderator = moderator_user_fixture()
+      comment = visible_comment(image)
+      report = report_fixture(comment_id: comment.id)
+
+      assert {:ok, _} =
+               Comments.create_comment_hide(actor(moderator), image.id, comment.id, %{
+                 "deletion_reason" => "Spam",
+                 "close_reports" => "false"
+               })
+
+      assert Repo.reload!(comment).hidden_from_users
+      assert %Report{open: true, state: "open", admin_id: nil} = Repo.reload!(report)
     end
 
     test "the moderation log names the image, comment, and reason exactly", %{image: image} do
@@ -1350,14 +1380,6 @@ defmodule Philomena.CommentsTest do
       assert Repo.get!(User, author.id).comments_count == before - 1
       assert Repo.aggregate(from(r in Report, where: r.comment_id == ^comment.id), :count) == 1
 
-      assert {:ok, {_image, %Comment{approved: false}}} =
-               Comments.update_comment(actor(author), image.id, comment.id, %{
-                 "body" => "Still containing https://spam.example/"
-               })
-
-      assert Repo.get!(User, author.id).comments_count == before - 1
-      assert Repo.aggregate(from(r in Report, where: r.comment_id == ^comment.id), :count) == 1
-
       assert {:ok, %Comment{approved: true}} =
                Comments.create_comment_approve(
                  actor(moderator_user_fixture()),
@@ -1368,17 +1390,40 @@ defmodule Philomena.CommentsTest do
       assert Repo.get!(User, author.id).comments_count == before
     end
 
-    test "editing the external link out of a withheld comment approves it and restores its count",
+    test "unprivileged authors cannot edit or update a withheld comment",
          %{image: image} do
       {comment, author} = unapproved_comment(image)
-      before = Repo.get!(User, author.id).comments_count
 
-      assert {:ok, {_image, %Comment{approved: true}}} =
+      assert {:error, :unauthorized} = Comments.edit_comment(actor(author), image.id, comment.id)
+
+      assert {:error, :unauthorized} =
                Comments.update_comment(actor(author), image.id, comment.id, %{
                  "body" => "No links here"
                })
 
+      unchanged = Repo.reload!(comment)
+      assert unchanged.body == comment.body
+      refute unchanged.approved
+    end
+
+    test "a moderator editing the external link out of a withheld comment approves it and restores its count",
+         %{image: image} do
+      {comment, author} = unapproved_comment(image)
+      approval = Repo.get_by!(Report, comment_id: comment.id, system: true)
+      other = report_fixture(author, comment_id: comment.id)
+      before = Repo.get!(User, author.id).comments_count
+
+      assert {:ok, {_image, %Comment{approved: true}}} =
+               Comments.update_comment(actor(moderator_user_fixture()), image.id, comment.id, %{
+                 "body" => "No links here"
+               })
+
       assert Repo.get!(User, author.id).comments_count == before + 1
+
+      approval = Repo.reload!(approval)
+      refute approval.open
+      assert approval.state == "closed"
+      assert Repo.reload!(other).open
     end
 
     test "a forced-filter match prevents an update", %{image: image} do

@@ -136,7 +136,7 @@ defmodule Philomena.Reports do
     end
   end
 
-  defp close_report_query(%User{id: user_id}, [{column, id}])
+  defp close_report_query(%User{id: user_id}, queryable, [{column, id}])
        when column in [
               :image_id,
               :comment_id,
@@ -148,7 +148,7 @@ defmodule Philomena.Reports do
             ] do
     now = DateTime.utc_now(:second)
 
-    from report in Report,
+    from report in queryable,
       where: field(report, ^column) == ^id and report.open == true,
       select: report.id,
       update: [
@@ -661,8 +661,36 @@ defmodule Philomena.Reports do
   """
   @spec put_close_reports(Multi.t(), Multi.name(), User.t(), keyword()) :: Multi.t()
   def put_close_reports(%Multi{} = multi, step, closing_user, target) do
+    put_close_reports_query(multi, step, fn _ ->
+      close_report_query(closing_user, Report, target)
+    end)
+  end
+
+  @doc """
+  Closes open reports for the target under the `Approval` rule, assigns them
+  to the closing user, and reindexes them after commit.
+
+  ## Examples
+
+      iex> put_close_approval_reports(multi, user, comment_id: comment.id)
+      %Ecto.Multi{}
+
+  """
+  @spec put_close_approval_reports(Multi.t(), User.t(), keyword()) :: Multi.t()
+  def put_close_approval_reports(%Multi{} = multi, closing_user, target) do
+    queryable =
+      from report in Report,
+        join: rule in assoc(report, :rule),
+        where: rule.name == "Approval"
+
+    put_close_reports_query(multi, :approval_reports, fn _ ->
+      close_report_query(closing_user, queryable, target)
+    end)
+  end
+
+  defp put_close_reports_query(multi, step, query) do
     multi
-    |> Multi.update_all(step, fn _ -> close_report_query(closing_user, target) end, [])
+    |> Multi.update_all(step, query, [])
     |> Multi.on_commit(fn %{^step => {_count, report_ids}} ->
       reindex_reports(report_ids)
     end)

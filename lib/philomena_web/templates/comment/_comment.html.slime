@@ -92,6 +92,11 @@ article.block.communication id="comment_#{@comment.id}"
           .communication__info.js-staff-action
             =<> link_to_fingerprint(@conn, @comment.fingerprint)
 
-        = form_for :comment, ~p"/images/#{@comment.image_id}/comments/#{@comment}/hide", [class: "togglable-delete-form hidden flex", id: "inline-del-form-comment-#{@comment.id}"], fn f ->
-          = text_input f, :deletion_reason, class: "input input--wide", placeholder: "Deletion Reason", id: "inline-del-reason-comment-#{@comment.id}", required: true
-          = submit "Delete", class: "button"
+        = form_for :comment, ~p"/images/#{@comment.image_id}/comments/#{@comment}/hide", [class: "communication__delete-form hidden", id: "inline-del-form-comment-#{@comment.id}"], fn f ->
+          .communication__delete-form__reason
+            = text_input f, :deletion_reason, class: "input input--wide", placeholder: "Deletion reason", id: "inline-del-reason-comment-#{@comment.id}", required: true
+          .communication__delete-form__checkbox
+            => checkbox f, :close_reports, checked: true, class: "fancy-checkbox"
+            = label f, :close_reports, "Close reports"
+          .communication__delete-form__button
+            = submit "Delete", class: "button button--state-danger"
