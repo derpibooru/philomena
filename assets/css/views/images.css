@@ -60,6 +60,7 @@ a.interaction--comments:hover {
 div.image-container {
   display: flex;
   position: relative;
+  overflow: hidden;
   flex-direction: column;
   align-items: center;
   justify-content: center;

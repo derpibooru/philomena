@@ -205,6 +205,11 @@ defmodule PhilomenaWeb.Router do
       resources "/comments", Image.CommentController, only: [:edit, :update] do
         resources "/hide", Image.Comment.HideController, only: [:create, :delete], singleton: true
         resources "/delete", Image.Comment.DeleteController, only: [:create], singleton: true
+
+        resources "/anonymous", Image.Comment.AnonymousController,
+          only: [:update],
+          singleton: true
+
         resources "/approve", Image.Comment.ApproveController, only: [:create], singleton: true
       end
 
@@ -251,6 +256,7 @@ defmodule PhilomenaWeb.Router do
         resources "/posts", Topic.PostController, only: [:edit, :update] do
           resources "/hide", Topic.Post.HideController, only: [:create, :delete], singleton: true
           resources "/delete", Topic.Post.DeleteController, only: [:create], singleton: true
+          resources "/anonymous", Topic.Post.AnonymousController, only: [:update], singleton: true
           resources "/approve", Topic.Post.ApproveController, only: [:create], singleton: true
         end
 
@@ -494,6 +500,7 @@ defmodule PhilomenaWeb.Router do
       resources "/reports", Image.ReportController, only: [:new, :create]
       resources "/reporting", Image.ReportingController, only: [:show], singleton: true
       resources "/favorites", Image.FavoriteController, only: [:index]
+      resources "/comparison", Image.ComparisonController, only: [:show]
     end
 
     scope "/autocomplete", Autocomplete, as: :autocomplete do
@@ -569,7 +576,7 @@ defmodule PhilomenaWeb.Router do
     resources "/staff", StaffController, only: [:index]
     resources "/channels", ChannelController, only: [:index, :show]
     resources "/settings", SettingController, only: [:edit, :update], singleton: true
-    resources "/duplicate_reports", DuplicateReportController, only: [:index, :show, :create]
+    resources "/duplicate_reports", DuplicateReportController, only: [:index, :create]
 
     get "/:id", ImageController, :show
     # get "/:forum_id", ForumController, :show # impossible to do without constraints

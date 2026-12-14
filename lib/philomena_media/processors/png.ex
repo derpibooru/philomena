@@ -48,10 +48,9 @@ defmodule PhilomenaMedia.Processors.Png do
     end
   end
 
-  @spec intensities(Result.t(), Path.t()) :: Intensities.t()
+  @spec intensities(Result.t(), Path.t()) :: {:ok, Intensities.t()} | :error
   def intensities(_analysis, file) do
-    {:ok, intensities} = Intensities.file(file)
-    intensities
+    Intensities.file(file)
   end
 
   @spec strip(Path.t(), boolean()) :: {Path.t(), boolean()}

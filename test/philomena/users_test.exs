@@ -6,6 +6,8 @@ defmodule Philomena.UsersTest do
   alias Philomena.Users
   import Philomena.UsersFixtures
   import Philomena.AttributionFixtures
+  import Philomena.BadgesFixtures
+  import Philomena.CommissionsFixtures
   import Philomena.UserIpsFixtures
   import Philomena.UserFingerprintsFixtures
   import Philomena.FiltersFixtures
@@ -239,18 +241,18 @@ defmodule Philomena.UsersTest do
       assert loaded.id == user.id
     end
 
-    test "hides missing profiles from everyone and deactivated profiles from non-staff" do
+    test "loads deactivated profiles for all viewers and rejects missing profiles" do
       user = deactivated_user_fixture()
 
-      for viewer <- [actor(), actor(confirmed_user_fixture())] do
+      for viewer <- [
+            actor(),
+            actor(confirmed_user_fixture()),
+            actor(moderator_user_fixture()),
+            actor(admin_user_fixture())
+          ] do
         assert Users.load_profile(viewer, "missing-profile") == {:error, :not_found}
-        assert Users.load_profile(viewer, user.slug) == {:error, :not_found}
-      end
-
-      for viewer <- [actor(moderator_user_fixture()), actor(admin_user_fixture())] do
-        assert Users.load_profile(viewer, "missing-profile") == {:error, :not_found}
-        assert {:ok, %{id: id}} = Users.load_profile(viewer, user.slug)
-        assert id == user.id
+        assert {:ok, loaded} = Users.load_profile(viewer, user.slug)
+        assert loaded.id == user.id
       end
     end
   end
@@ -265,14 +267,16 @@ defmodule Philomena.UsersTest do
       assert is_list(loaded.awards)
     end
 
-    test "normalizes malformed, missing, and deactivated IDs to not-found" do
-      user =
-        confirmed_user_fixture()
-        |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(:second))
-        |> Repo.update!()
+    test "loads a deactivated profile by ID" do
+      user = deactivated_user_fixture()
 
+      assert {:ok, loaded} = Users.show_profile(actor(), user.id)
+      assert loaded.id == user.id
+    end
+
+    test "normalizes malformed and missing IDs to not-found" do
       for viewer <- [actor(), actor(confirmed_user_fixture()), actor(admin_user_fixture())],
-          id <- ["not-an-id", -1, user.id] do
+          id <- ["not-an-id", -1] do
         assert Users.show_profile(viewer, id) == {:error, :not_found}
       end
     end
@@ -2071,28 +2075,89 @@ defmodule Philomena.UsersTest do
     end
   end
 
-  describe "create_user_wipe/2" do
-    test "an admin queues the PII wipe and logs it" do
+  describe "create_user_wipe/3" do
+    test "wipes the account and logs the queued PII wipe" do
       target = managed_target()
 
-      assert {:ok, user} = Users.create_user_wipe(actor(admin_user_fixture()), target.slug)
+      assert {:ok, user} =
+               Users.create_user_wipe(actor(admin_user_fixture()), target.slug, :account_and_pii)
+
       assert user.id == target.id
+      assert user.deleted_at
+      assert user.slug == Philomena.Slug.slug(user.name)
+      refute user.name == target.name
+      refute user.email == target.email
 
       log = last_moderation_log()
       assert log.type == "Admin.User.Wipe:create"
-      assert log.body == "Wiped PII for #{target.name}"
+      assert log.body == "Wiped account of #{target.name} and queued PII wipe"
       assert log.subject_path == Paths.profile_path(user)
+    end
+
+    test "an account-only wipe clears the public profile and retains attribution" do
+      admin = admin_user_fixture()
+      target = user_with_avatar_fixture()
+      ip = user_ip_fixture(target)
+      fingerprint = user_fingerprint_fixture(target)
+      commission = commission_fixture(target)
+
+      assert {:ok, _} =
+               Users.update_profile_description(actor(target), target.slug, %{
+                 description: "About me",
+                 personal_title: "Artist"
+               })
+
+      assert {:ok, user} = Users.create_user_wipe(actor(admin), target.slug, :account)
+      wiped = Repo.reload!(target)
+      assert wiped.id == user.id
+      assert wiped.deleted_at
+      assert wiped.deleted_by_user_id == admin.id
+      assert wiped.name =~ ~r/^deactivated_/
+      assert wiped.slug == Philomena.Slug.slug(wiped.name)
+      assert wiped.email != target.email
+      refute wiped.avatar
+      refute wiped.description
+      refute wiped.personal_title
+      refute Repo.reload(commission)
+      assert Repo.reload!(ip).ip == ip.ip
+      assert Repo.reload!(fingerprint).fingerprint == fingerprint.fingerprint
+
+      log = last_moderation_log()
+      assert log.type == "Admin.User.Wipe:create"
+      assert log.body == "Wiped account of #{target.name}"
+      assert log.subject_path == Paths.profile_path(wiped)
+    end
+
+    test "removes awards, commission, and items" do
+      target = managed_target()
+      other = confirmed_user_fixture()
+      badge = badge_fixture()
+      received = badge_award_fixture(other, target, badge)
+      given = badge_award_fixture(target, other, badge)
+      commission = commission_fixture(target)
+      item = commission_item_fixture(commission)
+      other_commission = commission_fixture(other)
+
+      assert {:ok, _user} =
+               Users.create_user_wipe(actor(admin_user_fixture()), target.slug, :account)
+
+      refute Repo.reload(received)
+      refute Repo.reload(commission)
+      refute Repo.reload(item)
+      assert Repo.reload(given)
+      assert Repo.reload(badge)
+      assert Repo.reload(other_commission)
     end
 
     test "a plain moderator is rejected" do
       target = managed_target()
 
-      assert Users.create_user_wipe(actor(moderator_user_fixture()), target.slug) ==
+      assert Users.create_user_wipe(actor(moderator_user_fixture()), target.slug, :account) ==
                {:error, :unauthorized}
     end
 
     test "an admin naming an unknown slug gets not-found" do
-      assert Users.create_user_wipe(actor(admin_user_fixture()), "no-such-user") ==
+      assert Users.create_user_wipe(actor(admin_user_fixture()), "no-such-user", :account_and_pii) ==
                {:error, :not_found}
     end
   end
@@ -2362,6 +2427,26 @@ defmodule Philomena.UsersTest do
       assert erased.deleted_by_user_id == target.id
       assert Users.create_reactivation(token) == :error
       assert Users.fetch_user_for_worker!(target.id).deleted_at
+    end
+
+    test "removes awards, commission, and items" do
+      target = managed_target()
+      other = confirmed_user_fixture()
+      badge = badge_fixture()
+      received = badge_award_fixture(other, target, badge)
+      given = badge_award_fixture(target, other, badge)
+      commission = commission_fixture(target)
+      item = commission_item_fixture(commission)
+      other_commission = commission_fixture(other)
+
+      assert {:ok, _user} = Users.create_user_erase(actor(admin_user_fixture()), target.slug)
+
+      refute Repo.reload(received)
+      refute Repo.reload(commission)
+      refute Repo.reload(item)
+      assert Repo.reload(given)
+      assert Repo.reload(badge)
+      assert Repo.reload(other_commission)
     end
 
     test "an unauthorized actor is rejected" do

@@ -16,6 +16,7 @@ defmodule Philomena.PostsTest do
   import Philomena.AttributionFixtures
   import Philomena.ForumsFixtures
   import Philomena.PostsFixtures
+  import Philomena.ReportsFixtures
   import Philomena.RulesFixtures
   import Philomena.TopicsFixtures
   import Philomena.UsersFixtures
@@ -276,6 +277,31 @@ defmodule Philomena.PostsTest do
                "/forums/#{forum.short_name}/topics/#{topic.slug}?post_id=#{post.id}#post_#{post.id}"
     end
 
+    test "approving closes only the post's approval reports", %{topic: topic} do
+      {post, author} = unapproved_post(topic)
+      moderator = moderator_user_fixture()
+      approval = Repo.get_by!(Report, post_id: post.id, system: true, open: true)
+      other = report_fixture(author, post_id: post.id)
+
+      assert {:ok, %Post{approved: true}} = approve_post(actor(moderator), post.id)
+
+      assert %Report{open: false, state: "closed", admin_id: admin_id} = Repo.reload!(approval)
+      assert admin_id == moderator.id
+      assert %Report{open: true, state: "open", admin_id: nil} = Repo.reload!(other)
+    end
+
+    test "only approved replies can be the last post", %{topic: topic, forum: forum} do
+      previous = Repo.reload!(topic)
+      {post, _} = unapproved_post(topic)
+      assert Repo.reload!(topic).last_post_id == previous.last_post_id
+      assert Repo.reload!(topic).last_replied_to_at == previous.last_replied_to_at
+      assert Repo.reload!(forum).last_post_id == previous.last_post_id
+
+      assert {:ok, _} = approve_post(actor(moderator_user_fixture()), post.id)
+      assert Repo.reload!(topic).last_post_id == post.id
+      assert Repo.reload!(forum).last_post_id == post.id
+    end
+
     test "approving increments the author's forum posts_count by one", %{topic: topic} do
       {post, author} = unapproved_post(topic)
       before = Repo.get!(User, author.id).posts_count
@@ -359,6 +385,40 @@ defmodule Philomena.PostsTest do
       reloaded = Repo.reload!(post)
       assert reloaded.hidden_from_users
       assert reloaded.deletion_reason == "Spam"
+    end
+
+    test "closes reports by default and when close_reports is true", %{topic: topic} do
+      moderator = moderator_user_fixture()
+
+      for attrs <- [%{}, %{"close_reports" => "true"}] do
+        post = visible_post(topic)
+        report = report_fixture(post_id: post.id)
+        params = Map.put(attrs, "deletion_reason", "Spam")
+
+        assert {:ok, _} = hide_post(actor(moderator), post.id, params)
+
+        assert Repo.reload!(post).hidden_from_users
+
+        closed = Repo.reload!(report)
+        refute closed.open
+        assert closed.state == "closed"
+        assert closed.admin_id == moderator.id
+      end
+    end
+
+    test "hides the post and leaves reports open when close_reports is false", %{topic: topic} do
+      moderator = moderator_user_fixture()
+      post = visible_post(topic)
+      report = report_fixture(post_id: post.id)
+
+      assert {:ok, _} =
+               hide_post(actor(moderator), post.id, %{
+                 "deletion_reason" => "Spam",
+                 "close_reports" => "false"
+               })
+
+      assert Repo.reload!(post).hidden_from_users
+      assert %Report{open: true, state: "open", admin_id: nil} = Repo.reload!(report)
     end
 
     test "the moderation log names the post, topic, and reason byte-for-byte",
@@ -1060,6 +1120,86 @@ defmodule Philomena.PostsTest do
     end
   end
 
+  describe "update_post_anonymous/5" do
+    test "moderators can hide and reveal authors without changing the body", %{
+      forum: forum,
+      topic: topic
+    } do
+      post = post_fixture(topic, confirmed_user_fixture())
+      moderator = moderator_user_fixture()
+
+      assert {:ok, hidden} =
+               Posts.update_post_anonymous(
+                 actor(moderator),
+                 forum.short_name,
+                 topic.slug,
+                 post.id,
+                 %{"anonymous" => "true", "body" => "replacement"}
+               )
+
+      assert hidden.anonymous
+      assert Repo.reload!(post).body == post.body
+
+      log = Repo.one!(ModerationLog)
+      assert log.user_id == moderator.id
+      assert log.type == "Topic.Post.Anonymous:update"
+
+      assert log.subject_path ==
+               "/forums/#{forum.short_name}/topics/#{topic.slug}?post_id=#{post.id}#post_#{post.id}"
+
+      assert {:ok, _} =
+               Posts.update_post_anonymous(
+                 actor(moderator),
+                 forum.short_name,
+                 topic.slug,
+                 post.id,
+                 %{anonymous: false}
+               )
+
+      refute Repo.reload!(post).anonymous
+    end
+
+    test "rejects authors, banned moderators and invalid values without logging", %{
+      forum: forum,
+      topic: topic
+    } do
+      author = confirmed_user_fixture()
+      post = post_fixture(topic, author)
+      moderator = moderator_user_fixture()
+
+      assert {:error, :unauthorized} =
+               Posts.update_post_anonymous(
+                 actor(author),
+                 forum.short_name,
+                 topic.slug,
+                 post.id,
+                 %{anonymous: true}
+               )
+
+      assert {:error, :ban} =
+               Posts.update_post_anonymous(
+                 actor(moderator, ban: @ban),
+                 forum.short_name,
+                 topic.slug,
+                 post.id,
+                 %{anonymous: true}
+               )
+
+      assert {:error, changeset} =
+               Posts.update_post_anonymous(
+                 actor(moderator),
+                 forum.short_name,
+                 topic.slug,
+                 post.id,
+                 %{anonymous: "invalid"}
+               )
+
+      assert errors_on(changeset).anonymous == ["is invalid"]
+      refute Repo.reload!(post).anonymous
+      no_moderation_logs!()
+    end
+  end
+
   describe "update_post/5" do
     # This is a write, so it runs verify_write_access first (ban -> :ban), then
     # the same load-and-authorize chain edit_post/4 uses, then the edit
@@ -1097,6 +1237,7 @@ defmodule Philomena.PostsTest do
          %{forum: forum, topic: topic} do
       approval_rule!()
       author = confirmed_user_fixture()
+      previous = Repo.reload!(topic).last_post_id
       post = post_fixture(topic, author, %{"body" => "An ordinary reply"})
       before = Repo.get!(User, author.id).posts_count
 
@@ -1105,14 +1246,8 @@ defmodule Philomena.PostsTest do
                  "body" => "Now containing https://spam.example/"
                })
 
-      assert Repo.get!(User, author.id).posts_count == before - 1
-      assert Repo.aggregate(from(r in Report, where: r.post_id == ^post.id), :count) == 1
-
-      assert {:ok, %Post{approved: false}} =
-               Posts.update_post(actor(author), forum.short_name, topic.slug, post.id, %{
-                 "body" => "Still containing https://spam.example/"
-               })
-
+      assert Repo.reload!(topic).last_post_id == previous
+      assert Repo.reload!(forum).last_post_id == previous
       assert Repo.get!(User, author.id).posts_count == before - 1
       assert Repo.aggregate(from(r in Report, where: r.post_id == ^post.id), :count) == 1
 
@@ -1127,17 +1262,47 @@ defmodule Philomena.PostsTest do
       assert Repo.get!(User, author.id).posts_count == before
     end
 
-    test "editing the external link out of a withheld post approves it and restores its count",
+    test "unprivileged authors cannot edit or update a withheld post",
          %{forum: forum, topic: topic} do
       {post, author} = unapproved_post(topic)
+
+      assert {:error, :unauthorized} =
+               Posts.edit_post(actor(author), forum.short_name, topic.slug, post.id)
+
+      assert {:error, :unauthorized} =
+               Posts.update_post(actor(author), forum.short_name, topic.slug, post.id, %{
+                 "body" => "No links here"
+               })
+
+      unchanged = Repo.reload!(post)
+      assert unchanged.body == post.body
+      refute unchanged.approved
+    end
+
+    test "a moderator editing the external link out of a withheld post approves it and restores its count",
+         %{forum: forum, topic: topic} do
+      {post, author} = unapproved_post(topic)
+      approval = Repo.get_by!(Report, post_id: post.id, system: true)
+      other = Philomena.ReportsFixtures.report_fixture(author, post_id: post.id)
       before = Repo.get!(User, author.id).posts_count
 
       assert {:ok, %Post{approved: true}} =
-               Posts.update_post(actor(author), forum.short_name, topic.slug, post.id, %{
-                 "body" => "check this out"
-               })
+               Posts.update_post(
+                 actor(moderator_user_fixture()),
+                 forum.short_name,
+                 topic.slug,
+                 post.id,
+                 %{"body" => "check this out"}
+               )
 
+      assert Repo.reload!(topic).last_post_id == post.id
+      assert Repo.reload!(forum).last_post_id == post.id
       assert Repo.get!(User, author.id).posts_count == before + 1
+
+      approval = Repo.reload!(approval)
+      refute approval.open
+      assert approval.state == "closed"
+      assert Repo.reload!(other).open
     end
 
     test "another regular user cannot edit, leaving the body unchanged",

@@ -68,7 +68,7 @@ elixir:
           = @gallery.spoiler_warning
 
         = if @gallery.description not in [nil, ""] do
-          p = @gallery.description
+          = @description
 
     .block__content.hidden#gallery-rearrange-info
       .block.block--fixed.block--primary

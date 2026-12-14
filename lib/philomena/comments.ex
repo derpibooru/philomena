@@ -53,7 +53,11 @@ defmodule Philomena.Comments do
   end
 
   defp notify_comment(_repo, %{locked_image: image, comment: comment}) do
-    Notifications.broadcast_image_comment(comment.user, image, comment)
+    if comment.approved do
+      Notifications.broadcast_image_comment(comment.user, image, comment)
+    else
+      {:ok, 0}
+    end
   end
 
   defp broadcast_comment_create(%Comment{} = comment) do
@@ -91,7 +95,7 @@ defmodule Philomena.Comments do
     Multi.on_commit(multi, fn %{^step => comment} -> reindex_comment(comment) end)
   end
 
-  defp put_approval_report(%Multi{} = multi) do
+  defp put_approval_report(%Multi{} = multi, %Actor{} = actor) do
     Multi.merge(multi, fn %{comment: comment} ->
       cond do
         comment.became_unapproved? ->
@@ -105,7 +109,9 @@ defmodule Philomena.Comments do
           )
 
         comment.became_approved? ->
-          UserStatistics.put_increment(Multi.new(), comment.user_id, :comments_count)
+          Multi.new()
+          |> UserStatistics.put_increment(comment.user_id, :comments_count)
+          |> Reports.put_close_approval_reports(actor.user, comment_id: comment.id)
 
         true ->
           Multi.new()
@@ -410,7 +416,7 @@ defmodule Philomena.Comments do
       |> Images.maybe_subscribe_on(:locked_image, creator, :watch_on_reply)
       |> Images.put_reindex_image(:locked_image)
       |> UserStatistics.put_increment(creator, :comments_count)
-      |> put_approval_report()
+      |> put_approval_report(actor)
       |> put_reindex_comment()
       |> Multi.transact()
       |> case do
@@ -537,7 +543,7 @@ defmodule Philomena.Comments do
       |> Multi.lock_one(:original_comment, comment_query)
       |> Multi.update(:comment, comment_changeset)
       |> Versions.record_edit(:version, :original_comment, :comment, actor)
-      |> put_approval_report()
+      |> put_approval_report(actor)
       |> put_reindex_comment()
       |> Multi.transact()
       |> case do
@@ -628,7 +634,13 @@ defmodule Philomena.Comments do
       Multi.new()
       |> put_lock_image(actor, image.id, :show)
       |> Multi.update(:comment, changeset)
-      |> Reports.put_close_reports(:reports, user, comment_id: comment.id)
+      |> Multi.merge(fn
+        %{comment: %{close_reports: true}} ->
+          Reports.put_close_reports(Multi.new(), :reports, user, comment_id: comment.id)
+
+        _ ->
+          Multi.new()
+      end)
       |> ModerationLogs.put_log(
         :moderation_log,
         actor,
@@ -782,7 +794,7 @@ defmodule Philomena.Comments do
       |> Multi.update(:comment, fn %{locked_comment: comment} ->
         Comment.approve_changeset(comment)
       end)
-      |> Reports.put_close_reports(:reports, user, comment_id: comment.id)
+      |> Reports.put_close_approval_reports(user, comment_id: comment.id)
       |> ModerationLogs.put_log(
         :moderation_log,
         actor,
@@ -791,6 +803,53 @@ defmodule Philomena.Comments do
         "Approved comment on image #{comment.image_id}"
       )
       |> UserStatistics.put_increment(comment.user_id, :comments_count)
+      |> put_reindex_comment()
+      |> Multi.transact()
+      |> case do
+        {:ok, %{comment: %Comment{} = comment}} ->
+          {:ok, comment}
+
+        {:error, :comment, %Ecto.Changeset{} = changeset, _changes} ->
+          {:error, changeset}
+
+        error ->
+          map_lock_errors(error)
+      end
+    end
+  end
+
+  @doc """
+  Updates the anonymity flag of the comment named by `comment_id`, on behalf of `actor`.
+
+  ## Examples
+
+      iex> update_comment_anonymous(moderator, "1", "1", %{anonymous: true})
+      {:ok, %Comment{}}
+
+  """
+  @spec update_comment_anonymous(Actor.t(), IntegerId.integer_id(), IntegerId.integer_id(), map()) ::
+          {:ok, Comment.t()}
+          | {:error, Ecto.Changeset.t()}
+          | {:error, :ban | :unauthorized | :not_found}
+  def update_comment_anonymous(%Actor{} = actor, image_id, comment_id, params) do
+    with :ok <- verify_write_access(actor),
+         {:ok, image} <- load_image(actor, image_id, :show),
+         {:ok, comment} <- load_image_comment(actor, image, comment_id, :update_anonymous, []) do
+      comment_query = from(c in Comment, where: c.id == ^comment.id)
+
+      Multi.new()
+      |> put_lock_image(actor, image.id, :show)
+      |> Multi.lock_one(:locked_comment, comment_query)
+      |> Multi.update(:comment, fn %{locked_comment: comment} ->
+        Comment.anonymous_changeset(comment, params)
+      end)
+      |> ModerationLogs.put_log(
+        :moderation_log,
+        actor,
+        "Image.Comment.Anonymous:update",
+        Paths.image_comment_path(comment.image_id, comment.id),
+        "Updated comment anonymity on image #{comment.image_id}"
+      )
       |> put_reindex_comment()
       |> Multi.transact()
       |> case do

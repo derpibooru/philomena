@@ -50,7 +50,11 @@ defmodule Philomena.Topics do
   end
 
   defp notify_topic(_repo, %{topic: topic}) do
-    Notifications.broadcast_forum_topic(topic.user, topic)
+    if Enum.all?(topic.posts, & &1.approved) do
+      Notifications.broadcast_forum_topic(topic.user, topic)
+    else
+      {:ok, 0}
+    end
   end
 
   defp topic_pagination(%Actor{} = actor, %Topic{} = topic, post_id, pagination) do
@@ -421,7 +425,7 @@ defmodule Philomena.Topics do
       |> Forums.put_refresh_last_post()
       |> maybe_subscribe_on(:topic, creator, :watch_on_new_topic)
       |> Multi.run(:notification, &notify_topic/2)
-      |> Posts.put_approval_report(fn %{topic: %{posts: [post]}} -> post end)
+      |> Posts.put_approval_report(actor, fn %{topic: %{posts: [post]}} -> post end)
       |> Posts.put_reindex_posts_in_topic()
       |> Multi.transact()
       |> case do
@@ -933,14 +937,15 @@ defmodule Philomena.Topics do
   Adds an update step that recalculates a topic's cached last visible post.
 
   Maintains `Topic.last_post_id` and `Topic.last_replied_to_at` from the
-  newest post visible to users in that topic. Without a visible post,
+  newest approved, visible post in that topic. Without such a post,
   `last_post_id` is `nil` and `last_replied_to_at` falls back to the topic's
   creation time. The step reads the locked topic from `topic_step`, which
   defaults to `:locked_topic`. Add it after inserting,
-  hiding, or restoring a post, and after hiding or restoring a topic. For topic
-  creation, pass `:topic` because the inserted topic is the row whose initial
-  post must be considered. A destruction-only operation does not need this
-  step because posts must already be hidden before they can be destroyed.
+  hiding, restoring, or changing approval of a post, and after hiding or
+  restoring a topic. For topic creation, pass `:topic` because the inserted
+  topic is the row whose initial post must be considered. A destruction-only
+  operation does not need this step because posts must already be hidden
+  before they can be destroyed.
 
   ## Examples
 
@@ -1032,6 +1037,7 @@ defmodule Philomena.Topics do
             SELECT id FROM posts
             WHERE topic_id = ?
             AND hidden_from_users IS FALSE
+            AND approved IS TRUE
             ORDER BY topic_position DESC LIMIT 1
             """,
             ^topic_id
@@ -1043,6 +1049,7 @@ defmodule Philomena.Topics do
               SELECT created_at FROM posts
               WHERE topic_id = ?
               AND hidden_from_users IS FALSE
+              AND approved IS TRUE
               ORDER BY topic_position DESC LIMIT 1
             ), ?)
             """,

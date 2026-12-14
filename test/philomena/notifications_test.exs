@@ -26,6 +26,36 @@ defmodule Philomena.NotificationsTest do
   @categories ~w(channel_live forum_post forum_topic gallery_image image_comment image_merge)
   @pagination %{page_number: 1, page_size: 10}
 
+  test "withheld replies, opening posts and comments do not notify subscribers" do
+    Philomena.RulesFixtures.rule_fixture()
+    |> Ecto.Changeset.change(name: "Approval")
+    |> Repo.update!()
+
+    subscriber = confirmed_user_fixture()
+    author = confirmed_user_fixture()
+    forum = forum_fixture()
+    topic = topic_fixture(forum)
+
+    # Avoid deadlock with comment approval tests that insert "safe" before "Approval"
+    image = image_fixture(tags: Philomena.TagsFixtures.unique_tag_name())
+
+    {:ok, _} = Philomena.Forums.create_subscription(forum, subscriber)
+    {:ok, _} = Topics.create_subscription(topic, subscriber)
+    {:ok, _} = Images.create_subscription(image, subscriber)
+
+    attrs = %{"body" => "check this out https://spam.example/"}
+    refute post_fixture(topic, author, attrs).approved
+    refute comment_fixture(image, author, attrs).approved
+
+    pending = topic_fixture(forum, author, %{"posts" => %{"0" => attrs}})
+    refute hd(pending.posts).approved
+    assert is_nil(Repo.reload!(pending).last_post_id)
+
+    assert Repo.aggregate(ForumPostNotification, :count) == 0
+    assert Repo.aggregate(ForumTopicNotification, :count) == 0
+    assert Repo.aggregate(ImageCommentNotification, :count) == 0
+  end
+
   defp event_cases(subscriber, author) do
     channel = channel_fixture()
     {:ok, _subscription} = Channels.create_subscription(channel, subscriber)

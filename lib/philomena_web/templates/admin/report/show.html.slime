@@ -13,13 +13,13 @@ article.block.communication
         span.communication__body__sender-name = render PhilomenaWeb.UserAttributionView, "_anon_user.html", object: @report, awards: true, conn: @conn
         br
         = render PhilomenaWeb.UserAttributionView, "_anon_user_title.html", object: @report, conn: @conn
-      p
-        => @report.rule.name
-        = if present?(@report.rule.title) do
-          | (
-          = @report.rule.title
-          | )
       .communication__body__text
+        p
+          => @report.rule.name
+          = if present?(@report.rule.title) do
+            | (
+            = @report.rule.title
+            | )
         =<> @body
 
   .block__content.communication__options

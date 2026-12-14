@@ -2,18 +2,18 @@ defmodule PhilomenaWeb.DuplicateReport.ClaimController do
   use PhilomenaWeb, :controller
 
   alias Philomena.DuplicateReports
+  alias PhilomenaWeb.DuplicateReportRenderer
 
   action_fallback PhilomenaWeb.FallbackController
 
   def create(conn, %{"duplicate_report_id" => id}) do
     case DuplicateReports.create_duplicate_report_claim(conn.assigns.actor, id) do
       {:ok, report} ->
+        reports = DuplicateReportRenderer.render([report], conn)
+
         conn
         |> put_view(PhilomenaWeb.DuplicateReportView)
-        |> render("_duplicate_reports.html",
-          layout: false,
-          duplicate_reports: [report]
-        )
+        |> render("_duplicate_reports.html", layout: false, duplicate_reports: reports)
 
       {:error, %Ecto.Changeset{}} ->
         conn
@@ -29,12 +29,11 @@ defmodule PhilomenaWeb.DuplicateReport.ClaimController do
   def delete(conn, %{"duplicate_report_id" => id}) do
     case DuplicateReports.delete_duplicate_report_claim(conn.assigns.actor, id) do
       {:ok, report} ->
+        reports = DuplicateReportRenderer.render([report], conn)
+
         conn
         |> put_view(PhilomenaWeb.DuplicateReportView)
-        |> render("_duplicate_reports.html",
-          layout: false,
-          duplicate_reports: [report]
-        )
+        |> render("_duplicate_reports.html", layout: false, duplicate_reports: reports)
 
       {:error, %Ecto.Changeset{}} ->
         conn

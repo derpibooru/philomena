@@ -136,36 +136,6 @@ defmodule Philomena.DuplicateReportsTest do
     end
   end
 
-  describe "show_duplicate_report/2" do
-    test "loads a public report only when both images are visible" do
-      source = image_fixture()
-      target = image_fixture()
-      report = duplicate_report_fixture(source, target)
-
-      assert {:ok, loaded} = DuplicateReports.show_duplicate_report(actor(), report.id)
-      assert loaded.image.id == source.id
-      assert loaded.duplicate_of_image.id == target.id
-
-      hide_image(target)
-
-      assert DuplicateReports.show_duplicate_report(actor(), report.id) ==
-               {:error, :unauthorized}
-
-      assert {:ok, _loaded} =
-               DuplicateReports.show_duplicate_report(
-                 actor(moderator_user_fixture()),
-                 report.id
-               )
-    end
-
-    test "normalizes malformed and missing IDs before authorization" do
-      for viewer <- [actor(), actor(confirmed_user_fixture()), actor(moderator_user_fixture())],
-          id <- ["not-an-id", "2147483647", "99999999999999999999"] do
-        assert DuplicateReports.show_duplicate_report(viewer, id) == {:error, :not_found}
-      end
-    end
-  end
-
   describe "new_duplicate_report/2" do
     test "returns the image, all existing reports, and creation changeset" do
       image = image_fixture()

@@ -91,17 +91,20 @@
           i.far.fa-edit
         = if present?(@image.scratchpad) do
           strong> Mod notes:
-          = escape_nl2br @image.scratchpad
+          = @scratchpad
         - else
           em No mod notes present
 
       = if not @image.hidden_from_users do
         = if @hide_changeset do
-          = form_for @hide_changeset, ~p"/images/#{@image}/delete", [method: "post"], fn f ->
-            = label f, :deletion_reason, "Deletion reason (cannot be empty)"
-            .field.field--inline
-              = text_input f, :deletion_reason, class: "input input--wide", placeholder: "Rule violation", required: true
-              = submit "Delete", class: "button button--state-danger button--separate-left"
+          = form_for @hide_changeset, ~p"/images/#{@image}/delete", [class: "communication__delete-form", method: "post"], fn f ->
+            .communication__delete-form__reason
+              = text_input f, :deletion_reason, class: "input input--wide", placeholder: "Deletion reason", required: true
+            .communication__delete-form__checkbox
+              => checkbox f, :close_reports, checked: true, class: "fancy-checkbox"
+              = label f, :close_reports, "Close reports"
+            .communication__delete-form__button
+              = submit "Delete", class: "button button--state-danger"
       - else
         = if @hide_changeset do
           = form_for @hide_changeset, ~p"/images/#{@image}/delete", [method: "put"], fn f ->
@@ -109,6 +112,8 @@
             .field.field--inline
               = text_input f, :deletion_reason, class: "input input--wide", placeholder: "Rule violation", required: true
               = submit "Change deletion reason", class: "button button--state-danger button--separate-left"
+
+      hr
 
       .flex.flex--spaced-out.flex--wrap
         = if not @image.hidden_from_users do

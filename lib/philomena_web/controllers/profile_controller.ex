@@ -40,6 +40,7 @@ defmodule PhilomenaWeb.ProfileController do
           about_me: about_me,
           scratchpad: scratchpad,
           tags: page.tags,
+          ignored_tag_list: Enum.map(page.tags, & &1.id),
           forced: user.forced_filter,
           bans: page.bans,
           layout_class: "layout--medium",

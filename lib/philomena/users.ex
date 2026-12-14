@@ -35,6 +35,8 @@ defmodule Philomena.Users do
   }
 
   alias Philomena.{Forums, Forums.Forum}
+  alias Philomena.ArtistLinks
+  alias Philomena.Badges
   alias Philomena.Bans
   alias Philomena.Topics
   alias Philomena.Roles.Role
@@ -43,7 +45,9 @@ defmodule Philomena.Users do
   alias Philomena.UserNameChanges
   alias Philomena.UserNameChanges.UserNameChange
   alias Philomena.Images
+  alias Philomena.Channels
   alias Philomena.Comments
+  alias Philomena.Commissions
   alias Philomena.Posts
   alias Philomena.Galleries
   alias Philomena.Reports
@@ -242,15 +246,17 @@ defmodule Philomena.Users do
     end)
   end
 
-  defp put_wipe_user_job(multi) do
+  defp put_wipe_user_job(multi, :account), do: multi
+
+  defp put_wipe_user_job(multi, :account_and_pii) do
     Multi.on_commit(multi, fn %{user: user} ->
       Exq.enqueue(Exq, "indexing", UserWipeWorker, [user.id])
     end)
   end
 
-  defp put_rename_user_job(multi, [{:old_name, old_name}]) do
-    Multi.on_commit(multi, fn %{user: user} ->
-      Exq.enqueue(Exq, "indexing", UserRenameWorker, [old_name, user.name])
+  defp put_rename_user_job(multi) do
+    Multi.on_commit(multi, fn %{locked_user: old, user: new} ->
+      Exq.enqueue(Exq, "indexing", UserRenameWorker, [old.name, new.name])
     end)
   end
 
@@ -260,15 +266,22 @@ defmodule Philomena.Users do
     end)
   end
 
+  defp put_wipe_public_profile(multi, %Actor{} = actor, user_id) do
+    multi
+    |> Badges.put_wipe_user_awards(user_id)
+    |> Commissions.put_wipe_user_commission(actor, user_id)
+    |> Channels.put_wipe_user_channels(user_id)
+    |> ArtistLinks.put_wipe_user_links(user_id)
+  end
+
   ## Public reads
 
   @doc group: "Public reads"
   @doc """
-  Loads the active profile named by integer `id` for `actor`, with public links
+  Loads the profile named by integer `id` for `actor`, with public links
   and badge awards preloaded.
 
-  Malformed, missing, and deactivated IDs are consistently not-found. A real
-  active user the actor may not show is unauthorized.
+  Malformed and missing IDs return `{:error, :not_found}`.
 
   ## Examples
 
@@ -282,18 +295,12 @@ defmodule Philomena.Users do
   @spec show_profile(Actor.t(), Loader.integer_id()) ::
           {:ok, User.t()} | {:error, :unauthorized | :not_found}
   def show_profile(%Actor{} = actor, id) do
-    User
-    |> where([user], is_nil(user.deleted_at))
-    |> Loader.fetch_and_authorize(actor, :show, id, public_links: :tag, awards: :badge)
+    Loader.fetch_and_authorize(User, actor, :show, id, public_links: :tag, awards: :badge)
   end
 
   @doc group: "Public reads"
   @doc """
-  Loads the visible profile named by `slug` for `actor`.
-
-  Missing profiles are not found. Deactivated profiles are not found unless the
-  actor may show user details. A real profile that the actor may not show is
-  unauthorized.
+  Loads the profile named by `slug` for `actor`.
 
   ## Examples
 
@@ -307,43 +314,32 @@ defmodule Philomena.Users do
   @spec load_profile(Actor.t(), String.t(), list()) ::
           {:ok, User.t()} | {:error, :unauthorized | :not_found}
   def load_profile(%Actor{} = actor, slug, preloads \\ []) do
-    query = where(User, [user], user.slug == ^slug)
-
-    query =
-      if authorize(actor, :show_details, %User{}) == :ok,
-        do: query,
-        else: where(query, [user], is_nil(user.deleted_at))
-
-    query
-    |> preload(^preloads)
-    |> Loader.one_and_authorize(actor, :show)
+    load_user_by_slug(actor, :show, slug, preloads)
   end
 
   @doc group: "Public reads"
   @doc """
-  Loads an active user by exact name for an actor-scoped cross-context lookup.
-
-  Conversations use this locator when resolving a recipient. Missing,
-  malformed, and deactivated recipients are always not found.
+  Loads a user by exact name for `actor`. Missing and malformed names return
+  `{:error, :not_found}`.
 
   ## Examples
 
-      iex> load_active_user_by_name(actor, "Somebody")
+      iex> load_user_by_name(actor, "Somebody")
       {:ok, %User{}}
 
-      iex> load_active_user_by_name(actor, "missing")
+      iex> load_user_by_name(actor, "missing")
       {:error, :not_found}
 
   """
-  @spec load_active_user_by_name(Actor.t(), term()) ::
+  @spec load_user_by_name(Actor.t(), term()) ::
           {:ok, User.t()} | {:error, :unauthorized | :not_found}
-  def load_active_user_by_name(%Actor{} = actor, name) when is_binary(name) do
+  def load_user_by_name(%Actor{} = actor, name) when is_binary(name) do
     User
-    |> where([user], user.name == ^name and is_nil(user.deleted_at))
+    |> where([user], user.name == ^name)
     |> Loader.one_and_authorize(actor, :show)
   end
 
-  def load_active_user_by_name(%Actor{}, _name), do: {:error, :not_found}
+  def load_user_by_name(%Actor{}, _name), do: {:error, :not_found}
 
   @doc group: "Public reads"
   @doc """
@@ -1761,8 +1757,6 @@ defmodule Philomena.Users do
           {:ok, User.t()} | {:error, :ban | :unauthorized | Ecto.Changeset.t()}
   def update_name(%Actor{user: user} = actor, user_params) do
     with :ok <- verify_write_access(actor) do
-      old_name = user.name
-
       Multi.new()
       |> Multi.lock_one(:locked_user, user_lock_query(user))
       |> Multi.run(:authorize, fn _repo, %{locked_user: user} ->
@@ -1776,7 +1770,7 @@ defmodule Philomena.Users do
       end)
       |> UserNameChanges.record_rename(:name_change, user)
       |> put_reindex_user()
-      |> put_rename_user_job(old_name: old_name)
+      |> put_rename_user_job()
       |> Multi.transact()
       |> case do
         {:ok, %{user: %User{} = user}} ->
@@ -2208,12 +2202,12 @@ defmodule Philomena.Users do
   def create_user_erase(%Actor{} = actor, slug) do
     with :ok <- verify_write_access(actor),
          {:ok, user} <- new_user_erase(actor, slug) do
-      random_hex = Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
-
       Multi.new()
       |> Multi.lock_one(:locked_user, user_lock_query(user))
       |> Multi.update(:user, fn %{locked_user: user} ->
-        User.erase_changeset(user, "deactivated_#{random_hex}", actor.user)
+        user
+        |> User.remove_avatar_changeset()
+        |> User.wipe_changeset(actor.user)
       end)
       |> Multi.delete_all(
         :reactivation_tokens,
@@ -2223,7 +2217,10 @@ defmodule Philomena.Users do
         {"Admin.User.Erase:create", Paths.profile_path(user), "Erased #{original.name}"}
       end)
       |> put_reindex_user()
+      |> put_wipe_public_profile(actor, user.id)
       |> put_erase_user_job(actor)
+      |> put_rename_user_job()
+      |> Uploader.put_unpersist_old_upload(:user)
       |> Multi.transact()
       |> case do
         {:ok, %{user: %User{} = user}} ->
@@ -2527,34 +2524,53 @@ defmodule Philomena.Users do
 
   @doc group: "Administration"
   @doc """
-  Queues a PII wipe for the user named by `slug`, on behalf of `actor`.
+  Deactivates the user named by `slug`, replaces their name and email, and
+  removes their avatar and public profile.
 
-  Write access is checked before lookup. Missing targets are `{:error, :not_found}`.
-  Real targets are authorized for `:wipe`. On success a background job wipes the
-  user's personally identifying information and a moderation log is written.
+  The default `:account_and_pii` scope also queues a background job to scrub
+  IP addresses and fingerprints after commit. Use `:account` to retain them.
 
-  Returns `{:ok, user}`.
+  Both scopes require `:wipe` permission and record the action in the moderation log.
 
   ## Examples
 
       iex> create_user_wipe(actor, "somebody")
       {:ok, %User{}}
 
+      iex> create_user_wipe(actor, "another-user", :account)
+      {:ok, %User{}}
+
       iex> create_user_wipe(actor, "missing")
       {:error, :not_found}
 
   """
-  @spec create_user_wipe(Actor.t(), String.t()) ::
+  @spec create_user_wipe(Actor.t(), String.t(), :account | :account_and_pii) ::
           {:ok, User.t()} | {:error, :ban | :unauthorized | :not_found}
-  def create_user_wipe(%Actor{} = actor, slug) do
+  def create_user_wipe(%Actor{} = actor, slug, scope)
+      when scope in [:account, :account_and_pii] do
     with :ok <- verify_write_access(actor),
          {:ok, user} <- load_user_by_slug(actor, :wipe, slug) do
       Multi.new()
-      |> Multi.put(:user, user)
-      |> ModerationLogs.put_log(:moderation_log, actor, fn %{user: user} ->
-        {"Admin.User.Wipe:create", Paths.profile_path(user), "Wiped PII for #{user.name}"}
+      |> Multi.lock_one(:locked_user, user_lock_query(user))
+      |> Multi.update(:user, fn %{locked_user: user} ->
+        user
+        |> User.remove_avatar_changeset()
+        |> User.wipe_changeset(actor.user)
       end)
-      |> put_wipe_user_job()
+      |> ModerationLogs.put_log(:moderation_log, actor, fn %{locked_user: original, user: wiped} ->
+        body =
+          case scope do
+            :account -> "Wiped account of #{original.name}"
+            :account_and_pii -> "Wiped account of #{original.name} and queued PII wipe"
+          end
+
+        {"Admin.User.Wipe:create", Paths.profile_path(wiped), body}
+      end)
+      |> put_wipe_public_profile(actor, user.id)
+      |> put_wipe_user_job(scope)
+      |> put_rename_user_job()
+      |> put_reindex_user()
+      |> Uploader.put_unpersist_old_upload(:user)
       |> Multi.transact()
       |> case do
         {:ok, %{user: %User{} = user}} ->
@@ -2751,15 +2767,6 @@ defmodule Philomena.Users do
   def increment_counters(repo, user_ids, field, amount)
       when is_list(user_ids) and is_atom(field) and is_integer(amount) do
     repo.update_all(where(User, [user], user.id in ^user_ids), inc: [{field, amount}])
-  end
-
-  @doc group: "Cross-context helpers"
-  @doc """
-  Replaces a user's email with the supplied erased address.
-  """
-  @spec replace_email_for_wipe!(integer(), String.t()) :: {non_neg_integer(), nil}
-  def replace_email_for_wipe!(user_id, email) when is_integer(user_id) and is_binary(email) do
-    Repo.update_all(where(User, id: ^user_id), set: [email: email])
   end
 
   @doc group: "Background jobs"

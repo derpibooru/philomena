@@ -9,7 +9,7 @@ defmodule Philomena.ProfilesTest do
   Postgres-only, but share the module.
 
   These pin the typed result shapes, the `:show_details` and owning-context
-  authorization gates, stable missing/deactivated results, and pagination of
+  authorization gates, profile visibility, and pagination of
   sensitive histories.
   """
 
@@ -154,31 +154,6 @@ defmodule Philomena.ProfilesTest do
                  "no-such-user"
                ) == {:error, :not_found}
       end
-    end
-
-    test "a deactivated profile is not found for non-staff and loads for staff" do
-      user = confirmed_user_fixture()
-
-      user
-      |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(:second))
-      |> Repo.update!()
-
-      assert Profiles.show_profile(
-               actor(confirmed_user_fixture()),
-               scope(),
-               current_filter(),
-               user.slug
-             ) == {:error, :not_found}
-
-      assert {:ok, %ProfilePage{} = page} =
-               Profiles.show_profile(
-                 actor(moderator_user_fixture()),
-                 scope(),
-                 current_filter(),
-                 user.slug
-               )
-
-      assert page.user.id == user.id
     end
   end
 

@@ -128,17 +128,6 @@ defmodule PhilomenaWeb.AppView do
     end)
   end
 
-  def escape_nl2br(nil), do: nil
-
-  # Everything is escaped before being sent to raw/1
-  # sobelow_skip ["XSS.Raw"]
-  def escape_nl2br(text) do
-    text
-    |> String.split("\n")
-    |> Enum.map_intersperse("<br />", &safe_to_string(html_escape(&1)))
-    |> raw()
-  end
-
   def link_to_ip(_conn, nil), do: content_tag(:code, "null")
 
   def link_to_ip(_conn, ip) do

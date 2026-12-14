@@ -22,6 +22,7 @@ td.table--communication-list__options {
 span.communication__body__sender-name {
   font-size: 15px;
   font-weight: bold;
+  overflow-wrap: break-word;
 }
 
 .communication__body__text {
@@ -109,9 +110,31 @@ span.communication__sender__stats,
   background-color: var(--destroyed-content-color);
 }
 
+.communication__delete-form {
+  display: grid;
+  grid-template: auto auto / 1fr;
+  margin-top: 6px;
+  gap: 3px;
+}
+
+.communication__delete-form__reason {
+  grid-area: 1 / 1 / 1 / 3;
+}
+
+.communication__delete-form__checkbox {
+  grid-area: 2 / 1 / 2 / 2;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.communication__delete-form__button {
+  grid-area: 2 / 2 / 2 / 3;
+}
+
 .communication__body__avatar {
   flex: 0 0 auto;
-  margin-right: 12px;
+  margin-right: 6px;
 }
 
 /* Override padding from block__content, so we can do it on a per-element basis */
@@ -123,11 +146,6 @@ span.communication__sender__stats,
 .communication__body__sender,
 .communication__body__text {
   padding: var(--block-spacing);
-}
-
-.communication__body__avatar {
-  /* Remove space between the avatar and the sender name */
-  padding-right: 0;
 }
 
 .communication__body__text {
@@ -149,8 +167,7 @@ span.communication__sender__stats,
 @media (max-width: $min-desktop-width) {
   .communication__body {
     display: grid;
-    grid-template-columns: repeat(2, auto) repeat(3, 1fr);
-    grid-template-rows: repeat(2, auto) repeat(3, 1fr);
+    grid-template: auto / auto minmax(0, 1fr);
   }
 
   .communication__content {
@@ -163,8 +180,6 @@ span.communication__sender__stats,
   }
 
   .communication__body__sender {
-    /* 8px body padding + 2px borders + 12px article padding + 12px avatar margin */
-    width: calc(98vw - 34px - var(--reduced-communication-avatar-size));
     grid-area: 1 / 2 / 2 / 3;
     padding-bottom: 6px;
   }

@@ -146,27 +146,6 @@ defmodule Philomena.DuplicateReports do
   end
 
   @doc """
-  Loads one duplicate report for display.
-
-  The report is authorized with `:show`, then both associated images must also
-  be visible to the actor. Missing and malformed IDs are always not-found.
-
-  ## Examples
-
-      iex> show_duplicate_report(actor, "42")
-      {:ok, %DuplicateReport{}}
-
-      iex> show_duplicate_report(actor, "not-an-id")
-      {:error, :not_found}
-
-  """
-  @spec show_duplicate_report(Actor.t(), Loader.integer_id()) ::
-          {:ok, DuplicateReport.t()} | {:error, :not_found | :unauthorized}
-  def show_duplicate_report(%Actor{} = actor, report_id) do
-    load_report(actor, :show, report_id)
-  end
-
-  @doc """
   Prepares the duplicate-report form for one visible image.
 
   The form uses the same ban and `:create` prerequisites as submission; a
@@ -360,25 +339,30 @@ defmodule Philomena.DuplicateReports do
            |> Uploader.analyze_upload(upload)
            |> Ecto.Changeset.apply_action(:create) do
       analysis = SearchQuery.to_analysis(search_query)
-      intensities = PhilomenaMedia.Processors.intensities(analysis, search_query.uploaded_image)
 
-      images =
-        actor
-        |> visible_images_query()
-        |> duplicate_query(
-          {intensities, search_query.image_aspect_ratio},
-          dist: search_query.distance,
-          aspect_dist: search_query.distance,
-          limit: search_query.limit
-        )
-        |> preload([:user, :intensity, :sources, tags: :aliases])
-        |> Repo.paginate(page_size: 50)
+      case PhilomenaMedia.Processors.intensities(analysis, search_query.uploaded_image) do
+        {:ok, intensities} ->
+          images =
+            actor
+            |> visible_images_query()
+            |> duplicate_query(
+              {intensities, search_query.image_aspect_ratio},
+              dist: search_query.distance,
+              aspect_dist: search_query.distance,
+              limit: search_query.limit
+            )
+            |> preload([:user, :intensity, :sources, tags: :aliases])
+            |> Repo.paginate(page_size: 50)
 
-      {:ok,
-       %SearchResult{
-         images: images,
-         changeset: SearchQuery.changeset(search_query)
-       }}
+          {:ok,
+           %SearchResult{
+             images: images,
+             changeset: SearchQuery.changeset(search_query)
+           }}
+
+        :error ->
+          {:error, SearchQuery.processing_error(search_query)}
+      end
     end
   end
 

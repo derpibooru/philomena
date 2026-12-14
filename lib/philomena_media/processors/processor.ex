@@ -25,5 +25,5 @@ defmodule PhilomenaMedia.Processors.Processor do
   @doc """
   Generate corner intensities for the given path.
   """
-  @callback intensities(Result.t(), Path.t()) :: Intensities.t()
+  @callback intensities(Result.t(), Path.t()) :: {:ok, Intensities.t()} | :error
 end
