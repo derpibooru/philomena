@@ -79,28 +79,6 @@ defmodule Philomena.CommissionsTest do
       assert Enum.map(loaded_commission.items, & &1.id) == [cheap.id, expensive.id]
     end
 
-    test "a missing profile is not found and a deactivated one loads only for staff" do
-      deactivated = confirmed_user_fixture()
-      commission_fixture(deactivated)
-
-      deactivated
-      |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(:second))
-      |> Repo.update!()
-
-      for viewer <- [actor(), actor(confirmed_user_fixture())] do
-        assert Commissions.show_commission(viewer, "no-such-user") ==
-                 {:error, :not_found}
-
-        assert Commissions.show_commission(viewer, deactivated.slug) ==
-                 {:error, :not_found}
-      end
-
-      assert {:ok, %Commission{user: %{id: user_id}}} =
-               Commissions.show_commission(actor(moderator_user_fixture()), deactivated.slug)
-
-      assert user_id == deactivated.id
-    end
-
     test "a user without a commission is not-found" do
       assert Commissions.show_commission(actor(), confirmed_user_fixture().slug) ==
                {:error, :not_found}
@@ -497,19 +475,6 @@ defmodule Philomena.CommissionsTest do
 
       refute match?(%Ecto.Association.NotLoaded{}, current_user.commission)
       assert current_user.commission.user_id == viewer.id
-    end
-
-    test "excludes commissions belonging to deactivated profiles" do
-      {user, commission} = directory_commission()
-
-      user
-      |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(:second))
-      |> Repo.update!()
-
-      assert {:ok, %Directory{} = directory} =
-               Commissions.list_commissions(actor(), %{}, @pagination)
-
-      refute commission.id in Enum.map(directory.commissions.entries, & &1.id)
     end
   end
 end

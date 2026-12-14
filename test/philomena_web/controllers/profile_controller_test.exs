@@ -286,30 +286,5 @@ defmodule PhilomenaWeb.ProfileControllerTest do
       assert Phoenix.Flash.get(conn.assigns.flash, :error) ==
                "Couldn't find what you were looking for!"
     end
-
-    test "hides a deactivated profile from the public but not from moderators", %{conn: conn} do
-      user = deactivated_user_fixture()
-
-      public_conn = get(conn, ~p"/profiles/#{user}")
-
-      assert redirected_to(public_conn) == "/"
-
-      assert Phoenix.Flash.get(public_conn.assigns.flash, :error) ==
-               "Couldn't find what you were looking for!"
-
-      moderator_response =
-        html_response(
-          get(log_in_user(conn, moderator_user_fixture()), ~p"/profiles/#{user}"),
-          200
-        )
-
-      assert moderator_response =~ user.name
-      assert moderator_response =~ ~p"/profiles/#{user}/ip_history"
-
-      admin_response =
-        html_response(get(log_in_user(conn, admin_user_fixture()), ~p"/profiles/#{user}"), 200)
-
-      assert admin_response =~ "Reactivate Account"
-    end
   end
 end

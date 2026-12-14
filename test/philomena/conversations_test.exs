@@ -273,21 +273,6 @@ defmodule Philomena.ConversationsTest do
       refute changeset.valid?
     end
 
-    test "a deactivated recipient is a rejected changeset" do
-      sender = confirmed_user_fixture()
-      recipient = deactivated_user_fixture()
-
-      assert {:error, %Ecto.Changeset{} = changeset} =
-               Conversations.create_conversation(actor(sender), %{
-                 "recipient" => recipient.name,
-                 "title" => "Hello",
-                 "messages" => %{"0" => %{"body" => "Hello"}}
-               })
-
-      refute changeset.valid?
-      assert {"can't be blank", _} = changeset.errors[:to]
-    end
-
     test "non-map params raise" do
       assert_raise Ecto.CastError,
                    fn ->

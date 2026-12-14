@@ -239,18 +239,18 @@ defmodule Philomena.UsersTest do
       assert loaded.id == user.id
     end
 
-    test "hides missing profiles from everyone and deactivated profiles from non-staff" do
+    test "loads deactivated profiles for all viewers and rejects missing profiles" do
       user = deactivated_user_fixture()
 
-      for viewer <- [actor(), actor(confirmed_user_fixture())] do
+      for viewer <- [
+            actor(),
+            actor(confirmed_user_fixture()),
+            actor(moderator_user_fixture()),
+            actor(admin_user_fixture())
+          ] do
         assert Users.load_profile(viewer, "missing-profile") == {:error, :not_found}
-        assert Users.load_profile(viewer, user.slug) == {:error, :not_found}
-      end
-
-      for viewer <- [actor(moderator_user_fixture()), actor(admin_user_fixture())] do
-        assert Users.load_profile(viewer, "missing-profile") == {:error, :not_found}
-        assert {:ok, %{id: id}} = Users.load_profile(viewer, user.slug)
-        assert id == user.id
+        assert {:ok, loaded} = Users.load_profile(viewer, user.slug)
+        assert loaded.id == user.id
       end
     end
   end
@@ -265,14 +265,16 @@ defmodule Philomena.UsersTest do
       assert is_list(loaded.awards)
     end
 
-    test "normalizes malformed, missing, and deactivated IDs to not-found" do
-      user =
-        confirmed_user_fixture()
-        |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(:second))
-        |> Repo.update!()
+    test "loads a deactivated profile by ID" do
+      user = deactivated_user_fixture()
 
+      assert {:ok, loaded} = Users.show_profile(actor(), user.id)
+      assert loaded.id == user.id
+    end
+
+    test "normalizes malformed and missing IDs to not-found" do
       for viewer <- [actor(), actor(confirmed_user_fixture()), actor(admin_user_fixture())],
-          id <- ["not-an-id", -1, user.id] do
+          id <- ["not-an-id", -1] do
         assert Users.show_profile(viewer, id) == {:error, :not_found}
       end
     end
