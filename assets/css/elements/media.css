@@ -69,15 +69,17 @@
   white-space: nowrap;
 }
 
-/* Links that take up the whole width of .media-box (title links) should use this class along with .media-box__header (without containers) */
-a.media-box__header--link {
+/* Links that take up the whole width of .media-box (title links) should use this class */
+.media-box__header__link {
+  width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-align: center;
   font-weight: bold;
   color: var(--media-box-header-link-text-color);
 }
 
-a.media-box__header--link:hover {
+.media-box__header__link:hover {
   color: var(--media-box-header-link-text-hover-color);
   background-color: var(--media-box-hover-color);
 }
