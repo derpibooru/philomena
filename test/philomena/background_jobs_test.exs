@@ -232,6 +232,21 @@ defmodule Philomena.BackgroundJobsTest do
       assert_enqueued("indexing", Philomena.UserRenameWorker, [target.name, wiped.name])
     end
 
+    test "enqueues the rename job only when the name changes" do
+      target = confirmed_user_fixture()
+      admin = actor(admin_user_fixture())
+      params = %{"name" => target.name, "email" => target.email, "role" => "user"}
+      spy(Exq)
+
+      assert {:ok, _} = Users.update_user(admin, target.slug, params)
+      assert_enqueued("indexing", Philomena.UserRenameWorker, [target.name, target.name], 0)
+
+      new_name = "Renamed#{System.unique_integer([:positive])}"
+
+      assert {:ok, _} = Users.update_user(admin, target.slug, %{params | "name" => new_name})
+      assert_enqueued("indexing", Philomena.UserRenameWorker, [target.name, new_name])
+    end
+
     test "vote, downvote, PII, rename, and erasure workflows enqueue exact arguments" do
       admin = admin_user_fixture()
       target = user_fixture(name: "background target")
