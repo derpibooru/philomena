@@ -163,6 +163,8 @@ defmodule PhilomenaMedia.Processors.Webm do
         "4",
         "-max_muxing_queue_size",
         "4096",
+        "-movflags",
+        "+faststart",
         mp4
       ])
 
@@ -200,6 +202,8 @@ defmodule PhilomenaMedia.Processors.Webm do
         "4",
         "-max_muxing_queue_size",
         "4096",
+        "-movflags",
+        "+faststart",
         mp4
       ])
 

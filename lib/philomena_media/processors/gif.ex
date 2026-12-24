@@ -153,6 +153,8 @@ defmodule PhilomenaMedia.Processors.Gif do
         "18",
         "-b:v",
         "5M",
+        "-movflags",
+        "+faststart",
         mp4
       ])
 
