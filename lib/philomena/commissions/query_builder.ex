@@ -14,6 +14,7 @@ defmodule Philomena.Commissions.QueryBuilder do
   ## Parameters
 
     * params - Map of optional search parameters:
+      * seed - Random ordering seed
       * item_type - Filter by item type
       * category - Filter by category
       * keywords - Search in information and will_create fields
@@ -30,7 +31,8 @@ defmodule Philomena.Commissions.QueryBuilder do
            |> QueryForm.changeset(params)
            |> Ecto.Changeset.apply_action(:create) do
       query =
-        commission_search_query()
+        query_form.seed
+        |> commission_search_query()
         |> maybe_filter_price(query_form)
         |> maybe_filter_item_type(query_form)
         |> maybe_filter_categories(query_form)
@@ -40,7 +42,7 @@ defmodule Philomena.Commissions.QueryBuilder do
     end
   end
 
-  defp commission_search_query do
+  defp commission_search_query(seed) do
     # Select commissions and all of their associated items for filtering
     query =
       from c in Commission,
@@ -66,7 +68,7 @@ defmodule Philomena.Commissions.QueryBuilder do
     # Select the parent commissions, not the items belonging to them
     from [commission: c] in query,
       group_by: c.id,
-      order_by: [asc: fragment("random()")],
+      order_by: [asc: fragment("hashint4extended(?, ?)", c.id, ^seed), asc: c.id],
       preload: [user: [awards: :badge], items: [example_image: [:sources, tags: :aliases]]]
   end
 

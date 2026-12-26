@@ -15,4 +15,4 @@ br
     = render PhilomenaWeb.CommissionView, "_directory_sidebar.html", changeset: @changeset, conn: @conn
   .column-layout__main
     = if not is_nil(@commissions) do
-      = render PhilomenaWeb.CommissionView, "_directory_results.html", commissions: @commissions, conn: @conn
+      = render PhilomenaWeb.CommissionView, "_directory_results.html", commissions: @commissions, changeset: @changeset, conn: @conn

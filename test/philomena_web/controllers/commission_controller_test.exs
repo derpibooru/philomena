@@ -52,6 +52,26 @@ defmodule PhilomenaWeb.CommissionControllerTest do
       assert response =~ "Test Commission Artist"
     end
 
+    test "pagination links keep the generated seed, filters and page size", %{conn: conn} do
+      for name <- ["First Artist", "Second Artist"] do
+        recently_active_user_fixture(%{name: name}) |> listed_commission_fixture()
+      end
+
+      first = get(conn, ~p"/commissions?#{[per_page: 1, commission: [item_type: "Sketch"]]}")
+      [_, href] = Regex.run(~r|href="(/commissions\?page=2[^"]*)"|, html_response(first, 200))
+      path = String.replace(href, "&amp;", "&")
+
+      assert %{"commission" => %{"seed" => seed, "item_type" => "Sketch"}, "per_page" => "1"} =
+               Plug.Conn.Query.decode(URI.parse(path).query)
+
+      assert seed == to_string(first.assigns.changeset.data.seed)
+      second = get(conn, path)
+      assert html_response(second, 200) =~ "commission[seed]=#{seed}"
+      assert [first_listing] = first.assigns.commissions.entries
+      assert [second_listing] = second.assigns.commissions.entries
+      refute first_listing.id == second_listing.id
+    end
+
     test "does not list commissions without items", %{conn: conn} do
       user = recently_active_user_fixture(%{name: "Test Itemless Artist"})
       _commission = commission_fixture(user)
