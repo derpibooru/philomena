@@ -69,6 +69,7 @@ defmodule Philomena.Images.Filtering do
       downvotes: image.downvotes_count,
       comment_count: image.comments_count,
       created_at: image.created_at,
+      updated_at: image.updated_at,
       first_seen_at: image.first_seen_at,
       source_url: image.source_url,
       width: image.image_width,

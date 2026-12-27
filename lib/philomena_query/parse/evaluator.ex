@@ -34,7 +34,7 @@ defmodule PhilomenaQuery.Parse.Evaluator do
     [{term, bounds}] = Enum.to_list(range_query)
 
     doc[atomify(term)]
-    |> wrap()
+    |> List.wrap()
     |> Enum.any?(fn value ->
       value = orderable_value(value)
 
@@ -56,7 +56,7 @@ defmodule PhilomenaQuery.Parse.Evaluator do
       |> min(2)
 
     doc[atomify(term)]
-    |> wrap()
+    |> List.wrap()
     |> Enum.any?(fn doc_val ->
       Native.within_osa_codepoint_distance(query_val, doc_val, fuzziness)
     end)
@@ -66,7 +66,8 @@ defmodule PhilomenaQuery.Parse.Evaluator do
     [{term, query_val}] = Enum.to_list(wildcard_query)
     query_re = wildcard_to_regex(query_val)
 
-    wrap(doc[atomify(term)])
+    doc[atomify(term)]
+    |> List.wrap()
     |> Enum.any?(&Regex.match?(query_re, &1 || ""))
   end
 
@@ -75,7 +76,8 @@ defmodule PhilomenaQuery.Parse.Evaluator do
     # there is no good reason to import a term stemmer
     [{term, query_val}] = Enum.to_list(phrase_query)
 
-    wrap(doc[atomify(term)])
+    doc[atomify(term)]
+    |> List.wrap()
     |> Enum.any?(&String.contains?(&1, query_val))
   end
 
@@ -87,14 +89,16 @@ defmodule PhilomenaQuery.Parse.Evaluator do
   def hits?(doc, %{term: term_query}) do
     [{term, query_val}] = Enum.to_list(term_query)
 
-    wrap(doc[atomify(term)])
+    doc[atomify(term)]
+    |> List.wrap()
     |> Enum.member?(query_val)
   end
 
   def hits?(doc, %{terms: terms_query}) do
     [{term, query_vals}] = Enum.to_list(terms_query)
 
-    wrap(doc[atomify(term)])
+    doc[atomify(term)]
+    |> List.wrap()
     |> Enum.any?(&Enum.member?(query_vals, &1))
   end
 
@@ -109,9 +113,6 @@ defmodule PhilomenaQuery.Parse.Evaluator do
   defp should(_doc, nil), do: false
   defp should(doc, queries) when is_list(queries), do: Enum.any?(queries, &hits?(doc, &1))
   defp should(doc, query), do: hits?(doc, query)
-
-  defp wrap(list) when is_list(list), do: list
-  defp wrap(object), do: [object]
 
   defp atomify(atom) when is_atom(atom), do: atom
   defp atomify(string) when is_binary(string), do: String.to_existing_atom(string)
