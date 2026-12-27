@@ -324,3 +324,27 @@ div.image-container video {
 .image_source__icon {
   justify-self: center;
 }
+
+.image-box--header {
+  /* Be at most as wide as parent */
+  max-width: 100%;
+}
+
+.image-box--header .interaction--fave,
+.image-box--header .interaction--comments {
+  /* Allow shrinking */
+  flex: 0 1 auto;
+  /* Hide wrapped child */
+  display: flex;
+  flex-wrap: wrap;
+  height: var(--media-box-header-height);
+  overflow: hidden;
+}
+
+.image-box--header .interaction--upvote,
+.image-box--header .interaction--downvote,
+.image-box--header .interaction--hide,
+.image-box--header .score {
+  /* No shrinking */
+  flex: none;
+}
