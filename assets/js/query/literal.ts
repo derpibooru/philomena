@@ -46,7 +46,7 @@ function makeWildcardMatcher(term: string): FieldMatcher {
 }
 
 function fuzzyMatch(term: string, targetStr: string, fuzz: number): boolean {
-  const targetDistance = fuzz < 1.0 ? targetStr.length * (1.0 - fuzz) : fuzz;
+  const targetDistance = Math.min(fuzz | 0, 2);
   const targetStrLower = targetStr.toLowerCase();
 
   // Work vectors, representing the last three populated

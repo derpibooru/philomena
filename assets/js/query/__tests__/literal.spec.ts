@@ -14,23 +14,40 @@ describe('Literal field parsing', () => {
     expect(matcher('solo', 'description', 0)).toBe(false);
   });
 
-  it('should handle fuzzy matching based on normalized edit distance', () => {
-    const matcher = makeLiteralMatcher('fluttersho', 0.8, false);
-    expect(matcher('fluttershy', 'tags', 0)).toBe(true);
-    expect(matcher('rarity', 'tags', 0)).toBe(false);
-  });
-
-  it('should handle fuzzy matching based on raw edit distance', () => {
-    const matcher = makeLiteralMatcher('fluttersho', 1, false);
-    expect(matcher('fluttershy', 'tags', 0)).toBe(true);
-    expect(matcher('rarity', 'tags', 0)).toBe(false);
-  });
-
   it('should handle wildcard matching', () => {
     const matcher = makeLiteralMatcher('fl?tter*', 0, true);
     expect(matcher('fluttershy', 'tags', 0)).toBe(true);
     expect(matcher('flitter', 'tags', 0)).toBe(true);
     expect(matcher('rainbow dash', 'tags', 0)).toBe(false);
     expect(matcher('gentle flutter', 'tags', 0)).toBe(false);
+  });
+
+  describe('fuzzy matching', () => {
+    it('should truncate fractional edit distances', () => {
+      const matcher = makeLiteralMatcher('fluttersho', 0.8, false);
+      expect(matcher('fluttersho', 'tags', 0)).toBe(true);
+      expect(matcher('fluttershy', 'tags', 0)).toBe(false);
+    });
+
+    it('should handle integer edit distances and clamp to two', () => {
+      const zeroMatcher = makeLiteralMatcher('fluttersho', 0, false);
+      expect(zeroMatcher('fluttersho', 'tags', 0)).toBe(true);
+      expect(zeroMatcher('fluttershy', 'tags', 0)).toBe(false);
+      expect(zeroMatcher('rarity', 'tags', 0)).toBe(false);
+
+      const oneMatcher = makeLiteralMatcher('fluttersho', 1, false);
+      expect(oneMatcher('fluttersho', 'tags', 0)).toBe(true);
+      expect(oneMatcher('fluttershy', 'tags', 0)).toBe(true);
+      expect(oneMatcher('rarity', 'tags', 0)).toBe(false);
+
+      const twoMatcher = makeLiteralMatcher('fluttershy', 2, false);
+      expect(twoMatcher('flittersho', 'tags', 0)).toBe(true);
+      expect(twoMatcher('clutterspy', 'tags', 0)).toBe(true);
+      expect(twoMatcher('clutterspi', 'tags', 0)).toBe(false);
+
+      const threeMatcher = makeLiteralMatcher('fluttershy', 3, false);
+      expect(threeMatcher('flittersho', 'tags', 0)).toBe(true);
+      expect(threeMatcher('flutter', 'tags', 0)).toBe(false);
+    });
   });
 });

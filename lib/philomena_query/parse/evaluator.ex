@@ -48,18 +48,15 @@ defmodule PhilomenaQuery.Parse.Evaluator do
   def hits?(doc, %{fuzzy: fuzzy_query}) do
     [{term, %{value: query_val, fuzziness: fuzziness}}] = Enum.to_list(fuzzy_query)
 
-    wrap(doc[atomify(term)])
+    fuzziness =
+      fuzziness
+      |> trunc()
+      |> min(2)
+
+    doc[atomify(term)]
+    |> wrap()
     |> Enum.any?(fn doc_val ->
-      cond do
-        fuzziness >= 1 ->
-          levenshtein(query_val, doc_val) <= fuzziness
-
-        fuzziness >= 0 ->
-          levenshtein(query_val, doc_val) <= trunc((1 - fuzziness) * byte_size(query_val))
-
-        true ->
-          false
-      end
+      levenshtein(query_val, doc_val) <= fuzziness
     end)
   end
 

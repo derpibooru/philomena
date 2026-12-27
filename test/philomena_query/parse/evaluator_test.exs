@@ -35,4 +35,19 @@ defmodule PhilomenaQuery.Parse.EvaluatorTest do
       refute matches?("created_at.gte:2024-05-20", %{created_at: ~U[2024-05-19T23:59:59Z]})
     end
   end
+
+  describe "fuzzy matching" do
+    test "truncates fractional edit distances" do
+      assert matches?("fluttersho~0.8", %{tags: "fluttersho"})
+      refute matches?("fluttersho~0.8", %{tags: "fluttershy"})
+    end
+
+    test "handles integer edit distances at most two" do
+      assert matches?("fluttersho~0", %{tags: "fluttersho"})
+      refute matches?("fluttersho~0", %{tags: "fluttershy"})
+
+      assert matches?("fluttersho~1", %{tags: "fluttersho"})
+      assert matches?("fluttersho~1", %{tags: "fluttershy"})
+    end
+  end
 end
