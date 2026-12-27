@@ -309,26 +309,26 @@ defmodule Philomena.Commissions do
   end
 
   @doc """
-  Replaces the example image on every commission item using `source_id`.
-  Pass the target image ID for a merge or `nil` to clear a hidden example.
+  Replaces references to `source_id` in commission sheets and item examples.
+  Pass the target image ID for a merge or `nil` to clear references to a hidden image.
 
   ## Examples
 
-      iex> put_replace_example_image(multi, source.id, target.id)
+      iex> put_replace_image_references(multi, source.id, target.id)
       %Multi{}
 
-      iex> put_replace_example_image(multi, image.id, nil)
+      iex> put_replace_image_references(multi, image.id, nil)
       %Multi{}
 
   """
-  @spec put_replace_example_image(Multi.t(), integer(), integer() | nil) :: Multi.t()
-  def put_replace_example_image(%Multi{} = multi, source_id, target_id) do
-    items =
-      Item
-      |> where(example_image_id: ^source_id)
-      |> update(set: [example_image_id: ^target_id])
+  @spec put_replace_image_references(Multi.t(), integer(), integer() | nil) :: Multi.t()
+  def put_replace_image_references(%Multi{} = multi, source_id, target_id) do
+    commissions = where(Commission, sheet_image_id: ^source_id)
+    items = where(Item, example_image_id: ^source_id)
 
-    Multi.update_all(multi, :commission_items, items, [])
+    multi
+    |> Multi.update_all(:commission_sheets, commissions, set: [sheet_image_id: target_id])
+    |> Multi.update_all(:commission_items, items, set: [example_image_id: target_id])
   end
 
   @doc """

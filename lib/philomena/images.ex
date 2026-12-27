@@ -1289,7 +1289,7 @@ defmodule Philomena.Images do
 
     multi
     |> put_hide_image(source_changeset, image, user)
-    |> Commissions.put_replace_example_image(image.id, duplicate_of_image.id)
+    |> Commissions.put_replace_image_references(image.id, duplicate_of_image.id)
     |> Galleries.put_migrate_image_interactions(image, duplicate_of_image)
     |> Tags.put_copy_tags(image, duplicate_of_image)
     |> Multi.update(:target_image, fn _changes ->
@@ -2107,7 +2107,7 @@ defmodule Philomena.Images do
       Multi.new()
       |> Multi.lock_one(:locked_image, where(Image, id: ^image.id))
       |> put_hide_image(changeset_fun, image, user)
-      |> Commissions.put_replace_example_image(image.id, nil)
+      |> Commissions.put_replace_image_references(image.id, nil)
       |> Galleries.put_remove_image_interactions(image)
       |> DuplicateReports.put_reject_image_reports(:duplicate_reports, image.id)
       |> ModerationLogs.put_log(:moderation_log, actor, fn %{image: hidden} ->
