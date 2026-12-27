@@ -509,16 +509,18 @@ defmodule PhilomenaQuery.Parse.Parser do
   defp field_type(_parser, [{FloatParser, field_name}, range: _range, float_range: _value]),
     do: {:error, "multiple ranges specified for " <> field_name}
 
-  defp field_type(parser, [{DateParser, field_name}, range: :eq, date: [lower, upper]]),
-    do: {:ok, {%{range: %{field(parser, field_name) => %{gte: lower, lt: upper}}}, []}}
+  defp field_type(parser, [{DateParser, field_name}, range: r, date: [lower, upper]]) do
+    range =
+      case r do
+        :lte -> %{lt: upper}
+        :gte -> %{gte: lower}
+        :lt -> %{lt: lower}
+        :gt -> %{gte: upper}
+        :eq -> %{gte: lower, lt: upper}
+      end
 
-  defp field_type(parser, [{DateParser, field_name}, range: r, date: [_lower, upper]])
-       when r in [:lte, :gt],
-       do: {:ok, {%{range: %{field(parser, field_name) => %{r => upper}}}, []}}
-
-  defp field_type(parser, [{DateParser, field_name}, range: r, date: [lower, _upper]])
-       when r in [:gte, :lt],
-       do: {:ok, {%{range: %{field(parser, field_name) => %{r => lower}}}, []}}
+    {:ok, {%{range: %{field(parser, field_name) => range}}, []}}
+  end
 
   defp field(parser, field_name) do
     parser.aliases[field_name] || field_name

@@ -47,5 +47,25 @@ defmodule PhilomenaQuery.Parse.ParserTest do
         assert DateTime.diff(upper, lower) == seconds
       end
     end
+
+    test "matches .lt as strictly earlier than the referenced date", %{parser: parser} do
+      assert {:ok, %{range: %{"created_at" => %{lt: ~U[2024-05-20T00:00:00Z]}}}} =
+               Parser.parse(parser, "created_at.lt:2024-05-20")
+    end
+
+    test "matches .lte as including the referenced date", %{parser: parser} do
+      assert {:ok, %{range: %{"created_at" => %{lt: ~U[2024-05-21T00:00:00Z]}}}} =
+               Parser.parse(parser, "created_at.lte:2024-05-20")
+    end
+
+    test "matches .gt as strictly greater than the referenced date", %{parser: parser} do
+      assert {:ok, %{range: %{"created_at" => %{gte: ~U[2024-05-21T00:00:00Z]}}}} =
+               Parser.parse(parser, "created_at.gt:2024-05-20")
+    end
+
+    test "matches .gte as including the referenced date", %{parser: parser} do
+      assert {:ok, %{range: %{"created_at" => %{gte: ~U[2024-05-20T00:00:00Z]}}}} =
+               Parser.parse(parser, "created_at.gte:2024-05-20")
+    end
   end
 end

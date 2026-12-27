@@ -29,22 +29,19 @@ defmodule PhilomenaQuery.Parse.Evaluator do
   end
 
   def hits?(doc, %{range: range_query}) do
-    [term] = Map.keys(range_query)
-    doc_values = wrap(doc[atomify(term)])
+    [{term, bounds}] = Enum.to_list(range_query)
 
-    range_query[term]
-    |> Enum.all?(fn
-      {:gt, query_val} ->
-        Enum.any?(doc_values, &(&1 > query_val))
+    doc[atomify(term)]
+    |> wrap()
+    |> Enum.any?(fn value ->
+      value = orderable_value(value)
 
-      {:gte, query_val} ->
-        Enum.any?(doc_values, &(&1 >= query_val))
-
-      {:lt, query_val} ->
-        Enum.any?(doc_values, &(&1 < query_val))
-
-      {:lte, query_val} ->
-        Enum.any?(doc_values, &(&1 <= query_val))
+      Enum.all?(bounds, fn
+        {:gt, bound} -> value > orderable_value(bound)
+        {:gte, bound} -> value >= orderable_value(bound)
+        {:lt, bound} -> value < orderable_value(bound)
+        {:lte, bound} -> value <= orderable_value(bound)
+      end)
     end)
   end
 
@@ -119,6 +116,9 @@ defmodule PhilomenaQuery.Parse.Evaluator do
 
   defp atomify(atom) when is_atom(atom), do: atom
   defp atomify(string) when is_binary(string), do: String.to_existing_atom(string)
+
+  defp orderable_value(%DateTime{} = value), do: DateTime.to_unix(value, :microsecond)
+  defp orderable_value(value), do: value
 
   defp levenshtein(s1, s2) do
     {dist, _lookup} = levenshtein_lookup(s1, s2, %{}, 0)
