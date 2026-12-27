@@ -6,18 +6,21 @@ elixir:
   unwatch_class = if @watching, do: "", else: "hidden"
 
 = if @conn.assigns.current_user do
-  span.js-subscription-target
-    a.js-subscription-link.media-box__header.media-box__header--channel.media-box__header--link href=watch_path class=watch_class data-remote="true" data-method="post"
+  .js-subscription-target
+    .media-box__header.media-box__header--channel
+      a.js-subscription-link.media-box__header__link href=watch_path class=watch_class data-remote="true" data-method="post"
+        i.fa.fa-bell>
+        span.hide-mobile
+          ' Subscribe
+
+    .media-box__header.media-box__header--channel
+      a.js-subscription-link.media-box__header__link href=unwatch_path class=unwatch_class data-remote="true" data-method="delete"
+        i.fa.fa-bell-slash>
+        span.hide-mobile
+          ' Unsubscribe
+- else
+  .media-box__header.media-box__header--channel
+    a.media-box__header__link href=~p"/sessions/new"
       i.fa.fa-bell>
       span.hide-mobile
         ' Subscribe
-
-    a.js-subscription-link.media-box__header.media-box__header--channel.media-box__header--link href=unwatch_path class=unwatch_class data-remote="true" data-method="delete"
-      i.fa.fa-bell-slash>
-      span.hide-mobile
-        ' Unsubscribe
-- else
-  a.media-box__header.media-box__header--channel.media-box__header--link href=~p"/sessions/new"
-    i.fa.fa-bell>
-    span.hide-mobile
-      ' Subscribe

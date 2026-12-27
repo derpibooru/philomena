@@ -145,14 +145,10 @@ defmodule Philomena.SiteStatistics do
   end
 
   defp users do
-    total = Repo.aggregate(User, :count, :id)
-
-    last_24h =
-      User
-      |> where([user], user.created_at > ago(1, "day"))
-      |> Repo.aggregate(:count, :id)
-
-    {total, last_24h}
+    User
+    |> where([user], not is_nil(user.confirmed_at))
+    |> select([user], {count(), filter(count(), user.created_at > ago(1, "day"))})
+    |> Repo.one!()
   end
 
   defp galleries do

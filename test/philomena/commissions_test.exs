@@ -452,6 +452,36 @@ defmodule Philomena.CommissionsTest do
       assert directory.current_user == nil
     end
 
+    test "reusing the generated seed splits the same ordering across pages" do
+      for _ <- 1..6, do: directory_commission()
+
+      assert {:ok, directory} = Commissions.list_commissions(actor(), %{}, @pagination)
+      seed = directory.changeset.data.seed
+      assert is_integer(seed)
+
+      params = %{"seed" => to_string(seed)}
+
+      ids =
+        Enum.flat_map(1..3, fn page ->
+          assert {:ok, result} =
+                   Commissions.list_commissions(actor(), params, page: page, page_size: 2)
+
+          assert result.changeset.data.seed == seed
+          Enum.map(result.commissions.entries, & &1.id)
+        end)
+
+      assert ids == Enum.map(directory.commissions.entries, & &1.id)
+    end
+
+    test "rejects malformed and out-of-range seeds" do
+      for seed <- ["invalid", "99999999999999999999"] do
+        assert {:ok, %Directory{commissions: nil, changeset: changeset}} =
+                 Commissions.list_commissions(actor(), %{seed: seed}, @pagination)
+
+        assert changeset.errors[:seed]
+      end
+    end
+
     test "an invalid search returns a blank page and the invalid changeset" do
       directory_commission()
 

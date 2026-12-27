@@ -44,6 +44,7 @@ defmodule Philomena.ImagesTest do
   import Philomena.UsersFixtures
   import Philomena.AttributionFixtures
   import Philomena.CommentsFixtures
+  import Philomena.CommissionsFixtures
   import Philomena.ReportsFixtures
   import Philomena.RulesFixtures
   import Philomena.TagChangesFixtures
@@ -381,6 +382,30 @@ defmodule Philomena.ImagesTest do
   end
 
   describe "merge_image/4 target updates" do
+    test "moves commission sheets and item examples from the source to the target" do
+      source = image_fixture()
+      target = image_fixture()
+      other = image_fixture()
+      commission = commission_fixture(user_fixture(), sheet_image_id: source.id)
+      another_commission = commission_fixture(user_fixture(), sheet_image_id: source.id)
+      other_commission = commission_fixture(user_fixture(), sheet_image_id: other.id)
+      first = commission_item_fixture(commission, example_image_id: source.id)
+      second = commission_item_fixture(other_commission, example_image_id: source.id)
+      unrelated = commission_item_fixture(commission, example_image_id: other.id)
+
+      assert {:ok, _} =
+               Multi.new()
+               |> Images.put_merge_image(source, target, moderator_user_fixture())
+               |> Multi.transact()
+
+      assert Repo.reload!(commission).sheet_image_id == target.id
+      assert Repo.reload!(another_commission).sheet_image_id == target.id
+      assert Repo.reload!(other_commission).sheet_image_id == other.id
+      assert Repo.reload!(first).example_image_id == target.id
+      assert Repo.reload!(second).example_image_id == target.id
+      assert Repo.reload!(unrelated).example_image_id == other.id
+    end
+
     test "broadcasts the merged image and its target after commit" do
       moderator = user_fixture()
       source = image_fixture()
@@ -3643,6 +3668,27 @@ defmodule Philomena.ImagesTest do
   end
 
   describe "create_image_hide/3" do
+    test "clears only commission sheets and item examples that use the hidden image" do
+      image = image_fixture()
+      other = image_fixture()
+      commission = commission_fixture(user_fixture(), sheet_image_id: image.id)
+      other_commission = commission_fixture(user_fixture(), sheet_image_id: other.id)
+      first = commission_item_fixture(commission, example_image_id: image.id)
+      second = commission_item_fixture(other_commission, example_image_id: image.id)
+      unrelated = commission_item_fixture(commission, example_image_id: other.id)
+
+      assert {:ok, _} =
+               Images.create_image_hide(actor(moderator_user_fixture()), image.id, %{
+                 "deletion_reason" => "Rule violation"
+               })
+
+      assert is_nil(Repo.reload!(commission).sheet_image_id)
+      assert Repo.reload!(other_commission).sheet_image_id == other.id
+      assert is_nil(Repo.reload!(first).example_image_id)
+      assert is_nil(Repo.reload!(second).example_image_id)
+      assert Repo.reload!(unrelated).example_image_id == other.id
+    end
+
     test "a moderator hides the image, persisting the reason" do
       moderator = moderator_user_fixture()
       image = image_fixture()
