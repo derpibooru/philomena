@@ -5,6 +5,14 @@ function daysAgo(days: number) {
 }
 
 describe('Date parsing', () => {
+  it('should match relative dates (implicit ranges)', () => {
+    const matcher = makeDateMatcher('3 days ago', 'eq');
+
+    expect(matcher(daysAgo(3), 'created_at', 0)).toBe(true);
+    expect(matcher(daysAgo(2.5), 'created_at', 0)).toBe(true);
+    expect(matcher(daysAgo(2), 'created_at', 0)).toBe(false);
+  });
+
   it('should match relative dates (upper bound)', () => {
     const matcher = makeDateMatcher('3 days ago', 'lte');
 

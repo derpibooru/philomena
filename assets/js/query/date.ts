@@ -50,9 +50,8 @@ function makeRelativeDateMatcher(dateVal: string, qual: RangeEqualQualifier): Fi
   const amount = parseInt(match[1], 10);
   const scale = bounds[match[2]];
 
-  const now = new Date().getTime();
-  const bottomDate = new Date(now - amount * scale).getTime();
-  const topDate = new Date(now - (amount - 1) * scale).getTime();
+  const bottomDate = new Date().getTime() - amount * scale;
+  const topDate = bottomDate + scale;
 
   return makeMatcher(bottomDate, topDate, qual);
 }
