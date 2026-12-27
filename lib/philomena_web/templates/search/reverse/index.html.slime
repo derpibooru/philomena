@@ -46,7 +46,7 @@ h1 Reverse Search
   - Enum.any?(@images) ->
     .block#imagelist-container
       section.block__header.page__header.flex
-        span.block__header__title.page__title.hide-mobile
+        span.block__header__title
           ' Search by uploaded image
 
       .block__content.media-list
