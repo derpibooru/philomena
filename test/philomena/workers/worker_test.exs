@@ -74,7 +74,7 @@ defmodule Philomena.WorkerTest do
   end
 
   test "the thumbnail worker generates media, broadcasts completion, and reindexes" do
-    image = %Image{id: 321}
+    image = %Image{id: 321, approved: true}
     patch(Thumbnailer, :generate_thumbnails, :ok)
     patch(Images, :load_image_for_reindex!, image)
     patch(Images, :reindex_image, image)
@@ -86,6 +86,21 @@ defmodule Philomena.WorkerTest do
     assert_exact_call(Images, :load_image_for_reindex!, [image.id])
     assert_exact_call(Images, :reindex_image, [image])
     assert_receive %Events.ImageProcess{image_id: 321}
+  end
+
+  test "the thumbnail worker does not broadcast completion for unapproved images" do
+    image = %Image{id: 321, approved: false}
+    patch(Thumbnailer, :generate_thumbnails, :ok)
+    patch(Images, :load_image_for_reindex!, image)
+    patch(Images, :reindex_image, image)
+    :ok = Events.subscribe_events()
+
+    assert ^image = ThumbnailWorker.perform(image.id)
+
+    assert_exact_call(Thumbnailer, :generate_thumbnails, [image.id])
+    assert_exact_call(Images, :load_image_for_reindex!, [image.id])
+    assert_exact_call(Images, :reindex_image, [image])
+    refute_receive %Events.ImageProcess{image_id: _}
   end
 
   test "the purge worker passes the complete file list to the purge operation" do

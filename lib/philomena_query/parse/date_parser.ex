@@ -102,14 +102,14 @@ defmodule PhilomenaQuery.Parse.DateParser do
     end
   end
 
-  defp relative_datetime(rest, [count, scale], context, _line, _offset) do
+  defp relative_datetime(rest, [scale, count], context, _line, _offset) do
     millennium_seconds = 31_536_000_000
 
     if count * scale <= millennium_seconds do
       now = DateTime.utc_now()
 
-      lower = DateTime.add(now, (count + 1) * -scale, :second)
-      upper = DateTime.add(now, count * -scale, :second)
+      lower = DateTime.add(now, -count * scale, :second)
+      upper = DateTime.add(lower, scale, :second)
 
       {rest, [[lower, upper]], context}
     else

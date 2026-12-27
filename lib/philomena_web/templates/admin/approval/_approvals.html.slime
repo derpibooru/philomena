@@ -14,7 +14,7 @@
         .approval-items--main
           span = link ">>#{image.id}", to: ~p"/images/#{image}"
           .approval-items__details class=class_for_image(image)
-            span = image_thumb(@conn, image)
+            div.thumb-tiny-container = image_thumb(@conn, image)
             span = warning_text(image)
           span
             = if image.user do

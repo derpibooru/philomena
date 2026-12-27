@@ -188,7 +188,7 @@ table.table
       td Date/Time Range
       td Matches the date and time the user account was deactivated.
       td
-        code = link "deleted_at.gt:1 week ago", to: ~p"/admin/users?#{[uq: [query: "deleted_at.gt:1 week ago"]]}"
+        code = link "deleted_at.gte:1 week ago", to: ~p"/admin/users?#{[uq: [query: "deleted_at.gte:1 week ago"]]}"
     tr
       td
         code deleted_by_user_id
@@ -293,7 +293,7 @@ table.table
       td Date/Time Range
       td Matches the date and time the user was last renamed.
       td
-        code = link "last_renamed_at.gt:1 month ago", to: ~p"/admin/users?#{[uq: [query: "last_renamed_at.gt:1 month ago"]]}"
+        code = link "last_renamed_at.gte:1 month ago", to: ~p"/admin/users?#{[uq: [query: "last_renamed_at.gte:1 month ago"]]}"
     tr
       td
         code names

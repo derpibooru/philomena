@@ -1873,6 +1873,8 @@ defmodule Philomena.CommentsTest do
     end
 
     test "create_comment/3 broadcasts the created comment", %{image: image} do
+      approval_rule!()
+
       :ok = Events.subscribe_events()
 
       assert {:ok, %Comment{} = comment} =
@@ -1884,7 +1886,23 @@ defmodule Philomena.CommentsTest do
       assert_receive %Events.CommentCreate{comment: %Comment{id: ^comment_id}}
     end
 
+    test "create_comment/3 does not broadcast an unapproved comment", %{image: image} do
+      approval_rule!()
+
+      :ok = Events.subscribe_events()
+
+      assert {:ok, %Comment{} = comment} =
+               Comments.create_comment(actor(confirmed_user_fixture()), image.id, %{
+                 "body" => "Check this out https://example.com"
+               })
+
+      comment_id = comment.id
+      refute_receive %Events.CommentUpdate{comment: %Comment{id: ^comment_id}}
+    end
+
     test "update_comment/4 broadcasts the updated comment", %{image: image} do
+      approval_rule!()
+
       author = confirmed_user_fixture()
       comment = comment_fixture(image, author)
       :ok = Events.subscribe_events()
@@ -1899,6 +1917,22 @@ defmodule Philomena.CommentsTest do
       assert_receive %Events.CommentUpdate{
         comment: %Comment{id: ^comment_id, body: "Broadcast updated comment"}
       }
+    end
+
+    test "update_comment/4 does not broadcast an unapproved comment", %{image: image} do
+      approval_rule!()
+
+      author = confirmed_user_fixture()
+      comment = comment_fixture(image, author)
+      :ok = Events.subscribe_events()
+
+      assert {:ok, {_image, %Comment{} = updated}} =
+               Comments.update_comment(actor(author), image.id, comment.id, %{
+                 "body" => "Check this out https://example.com"
+               })
+
+      comment_id = updated.id
+      refute_receive %Events.CommentUpdate{comment: %Comment{id: ^comment_id}}
     end
   end
 end

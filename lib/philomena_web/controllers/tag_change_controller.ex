@@ -14,20 +14,10 @@ defmodule PhilomenaWeb.TagChangeController do
 
     case TagChanges.list_tag_changes(conn.assigns.actor, params, conn.assigns.pagination) do
       {:ok, %TagChangePage{} = page, changeset} ->
-        render(conn, "index.html",
-          title: "Tag Changes",
-          path: ~p"/tag_changes",
-          pagination_route: fn query -> ~p"/tag_changes?#{query}" end,
-          tag_changes: page.tag_changes,
-          added_query: page.added_query,
-          removed_query: page.removed_query,
-          changeset: changeset
-        )
+        index(conn, page, changeset)
 
-      {:error, %Ecto.Changeset{}} ->
-        conn
-        |> put_flash(:error, "Invalid tag change query.")
-        |> redirect(to: "/tag_changes")
+      {:error, _target, %Ecto.Changeset{} = changeset} ->
+        index(conn, nil, changeset)
 
       error ->
         error
@@ -49,5 +39,17 @@ defmodule PhilomenaWeb.TagChangeController do
       {:error, _} = error ->
         error
     end
+  end
+
+  defp index(conn, page, changeset) do
+    render(conn, "index.html",
+      title: "Tag Changes",
+      path: ~p"/tag_changes",
+      pagination_route: fn query -> ~p"/tag_changes?#{query}" end,
+      tag_changes: page && page.tag_changes,
+      added_query: page && page.added_query,
+      removed_query: page && page.removed_query,
+      changeset: changeset
+    )
   end
 end

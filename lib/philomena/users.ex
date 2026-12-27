@@ -260,6 +260,16 @@ defmodule Philomena.Users do
     end)
   end
 
+  defp put_rename_user_job_if_renamed(multi) do
+    Multi.on_commit(multi, fn
+      %{locked_user: %{name: name}, user: %{name: name}} ->
+        Multi.new()
+
+      %{locked_user: %{name: old_name}, user: %{name: new_name}} ->
+        Exq.enqueue(Exq, "indexing", UserRenameWorker, [old_name, new_name])
+    end)
+  end
+
   defp put_erase_user_job(multi, %Actor{} = actor) do
     Multi.on_commit(multi, fn %{user: user} ->
       Exq.enqueue(Exq, "indexing", UserEraseWorker, [user.id, actor.user.id])
@@ -1865,7 +1875,8 @@ defmodule Philomena.Users do
   Write access is checked before lookup. Missing targets are
   `{:error, :not_found}`; real targets are authorized for `:update`. On success
   the user is updated, reindexed, unsubscribed from any now-restricted forums,
-  and a moderation log is written in the transaction.
+  and a moderation log is written in the transaction. A changed name also
+  enqueues the job that renames the user in the other search indexes.
 
   Returns `{:ok, user}`, or an `%AdminUserForm{}` containing the rejected
   changeset and assignable roles.
@@ -1899,6 +1910,7 @@ defmodule Philomena.Users do
         }
       end)
       |> put_reindex_user()
+      |> put_rename_user_job_if_renamed()
       |> Multi.transact()
       |> case do
         {:ok, %{user: %User{} = updated_user}} ->

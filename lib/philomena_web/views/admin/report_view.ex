@@ -42,21 +42,9 @@ defmodule PhilomenaWeb.Admin.ReportView do
     Enum.sort_by(tags, & &1.name)
   end
 
-  def reported_image(conn, %Image{} = image) do
-    render(PhilomenaWeb.ImageView, "_image_container.html",
-      image: image,
-      size: :thumb_tiny,
-      conn: conn
-    )
-  end
-
-  def reported_image(conn, %Comment{image: image}) do
-    render(PhilomenaWeb.ImageView, "_image_container.html",
-      image: image,
-      size: :thumb_tiny,
-      conn: conn
-    )
-  end
+  defp reported_image(%Image{} = image), do: {:image, image}
+  defp reported_image(%Comment{image: image}), do: {:image, image}
+  defp reported_image(_), do: nil
 
   def reported_image(_conn, _target), do: nil
 end

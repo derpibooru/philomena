@@ -1,6 +1,7 @@
 tr class="report-#{@report.id}"
   td
-    => reported_image @conn, report_target(@report)
+    = with {:image, image} <- reported_image(report_target(@report)) do
+      => render(PhilomenaWeb.ImageView, "_image_container.html", image: image, size: :thumb_tiny, conn: @conn)
     = link_to_target report_target(@report)
   td
     => @report.rule.name

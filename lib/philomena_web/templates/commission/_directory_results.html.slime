@@ -1,6 +1,7 @@
 elixir:
   route = fn p -> ~p"/commissions?#{p}" end
-  pagination = render PhilomenaWeb.PaginationView, "_pagination.html", page: @commissions, route: route, conn: @conn, params: [commission: @conn.params["commission"]]
+  params = [commission: commission_scope(@changeset), per_page: @commissions.page_size]
+  pagination = render PhilomenaWeb.PaginationView, "_pagination.html", page: @commissions, route: route, conn: @conn, params: params
 
 .block
   .block__header.page__header

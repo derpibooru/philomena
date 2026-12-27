@@ -13,28 +13,30 @@ defmodule PhilomenaWeb.FingerprintProfile.TagChangeController do
            params,
            conn.assigns.pagination
          ) do
-      {:ok, %TagChangePage{target: fingerprint, tag_changes: tag_changes} = page, changeset} ->
-        path = ~p"/fingerprint_profiles/#{fingerprint}/tag_changes"
+      {:ok, %TagChangePage{} = page, changeset} ->
+        index(conn, page, page.target, changeset)
 
-        conn
-        |> put_view(PhilomenaWeb.TagChangeView)
-        |> render("index.html",
-          title: "Tag Changes for Fingerprint `#{fingerprint}'",
-          path: path,
-          pagination_route: fn query -> "#{path}?#{Plug.Conn.Query.encode(query)}" end,
-          tag_changes: tag_changes,
-          added_query: page.added_query,
-          removed_query: page.removed_query,
-          changeset: changeset
-        )
-
-      {:error, %Ecto.Changeset{}} ->
-        conn
-        |> put_flash(:error, "Invalid tag change query.")
-        |> redirect(to: "/tag_changes")
+      {:error, target, %Ecto.Changeset{} = changeset} ->
+        index(conn, nil, target, changeset)
 
       error ->
         error
     end
+  end
+
+  defp index(conn, page, fingerprint, changeset) do
+    path = ~p"/fingerprint_profiles/#{fingerprint}/tag_changes"
+
+    conn
+    |> put_view(PhilomenaWeb.TagChangeView)
+    |> render("index.html",
+      title: "Tag Changes for Fingerprint `#{fingerprint}'",
+      path: path,
+      pagination_route: fn query -> "#{path}?#{Plug.Conn.Query.encode(query)}" end,
+      tag_changes: page && page.tag_changes,
+      added_query: page && page.added_query,
+      removed_query: page && page.removed_query,
+      changeset: changeset
+    )
   end
 end

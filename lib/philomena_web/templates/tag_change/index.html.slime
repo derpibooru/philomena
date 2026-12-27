@@ -1,9 +1,6 @@
-- route = @pagination_route
-- pagination = render PhilomenaWeb.PaginationView, "_pagination.html", page: @tag_changes, route: route, conn: @conn, params: scope(@conn)
-
 h1 = @title
 
-= form_for :tag_changes, @path, [method: "get", class: "hform hform__wide", enforce_utf8: false], fn f ->
+= form_for @changeset, @path, [method: "get", class: "hform hform__wide", enforce_utf8: false], fn f ->
   .field
     = text_input f, :tcq, name: :tcq, value: @conn.params["tcq"],
       class: "input hform__text",
@@ -21,6 +18,12 @@ h1 = @title
     => select f, :sf, ["Sort by date": "created_at", "Sort by tag count": "tag_count", "Sort by added tag count": "added_tag_count", "Sort by removed tag count": "removed_tag_count"], name: :sf, class: "input input--separate-left", selected: @conn.params["sf"]
     => select f, :sd, ["Descending": "desc", "Ascending": "asc"], name: :sd, class: "input input--separate-left", selected: @conn.params["sd"]
 
+  = if @changeset.action do
+    .field
+      = error_tag f, :tcq
+      = error_tag f, :sf
+      = error_tag f, :sd
+
   .fieldlabel
     ' For more information, see the
     a href="/pages/search_syntax" search syntax documentation
@@ -28,99 +31,43 @@ h1 = @title
 
   br
 
-.block__header
-  span.block__header__title Display only:
-  => link "Removed", to: route.(scope_with_query(@conn, @removed_query))
-  => link "Added", to: route.(scope_with_query(@conn, @added_query))
-  => link "All", to: @path
+= if @tag_changes do
+  - route = @pagination_route
+  - pagination = render PhilomenaWeb.PaginationView, "_pagination.html", page: @tag_changes, route: route, conn: @conn, params: scope(@conn)
 
-  .page__pagination = pagination
+  .block__header
+    span.block__header__title Display only:
+    => link "Removed", to: route.(scope_with_query(@conn, @removed_query))
+    => link "Added", to: route.(scope_with_query(@conn, @added_query))
+    => link "All", to: @path
 
-= if reverts_tag_changes?(@conn) do
-  .block__header.block__header--light.block__header--sub
-    a data-click-checkall=".tag-changes-form"
-      i.fa.fa-check>
-      ' Toggle all
-
-= form_for :tag_changes, ~p"/tag_changes/revert", [class: "tag-changes-form"], fn _f ->
-  .block__content.tag__changes
-    .block.block--fixed.block--warning
-      h4
-        i.fa.fa-triangle-exclamation>
-        strong Do not undo staff member tag changes!
-      p Ask them if you believe their changes are wrong. Staff members usually have a good reason to change tags. There might also be additional context, which you either can't see, or simply are unaware of.
-    = for tag_change <- @tag_changes do
-      - {added_tags, removed_tags} = split_tags(tag_change)
-      - added_tags_count = Enum.count(added_tags)
-      - removed_tags_count = Enum.count(removed_tags)
-      - non_retained = non_retained_tags(tag_change)
-
-      .tag__change-block class=user_block_class(tag_change)
-        = unless assigns[:hide_image] do
-          .tag__change-image
-            = render PhilomenaWeb.ImageView, "_image_container.html", image: tag_change.image, size: :thumb_tiny, conn: @conn
-        div.flex__grow
-          .tag__change
-            .tag__change-info
-              => render PhilomenaWeb.UserAttributionView, "_anon_user.html", object: tag_change, conn: @conn
-              = if staff?(tag_change) do
-                .label.label--small.label--success
-                  i.fa.fa-gavel>
-                  | Staff Member
-              .flex__grow.hide-mobile
-              span
-                = pretty_time(tag_change.created_at)
-              .tag_change-tag-count
-                = if added_tags_count > 0 do
-                  .label.label--small.label--success
-                    i.fa.fa-plus>
-                    => added_tags_count
-                    | tag(s)
-                = if removed_tags_count > 0 do
-                  .label.label--small.label--danger
-                    i.fa.fa-minus>
-                    => removed_tags_count
-                    | tag(s)
-          .tag__change-tags
-            = if added_tags_count > 0 do
-              .added
-                i.fa.fa-plus
-                .tag-list
-                  = for tag <- added_tags do
-                    div class=non_retained_class(non_retained, tag)
-                      = render PhilomenaWeb.TagView, "_tag.html", tag: tag, conn: @conn
-            = if removed_tags_count > 0 do
-              .removed
-                i.fa.fa-minus
-                .tag-list
-                  = for tag <- removed_tags do
-                    div class=non_retained_class(non_retained, tag)
-                      = render PhilomenaWeb.TagView, "_tag.html", tag: tag, conn: @conn
-          = if reverts_tag_changes?(@conn) or can?(@conn, :show, :identity_metadata) do
-            .tag__change-tools
-              = if can?(@conn, :show, :identity_metadata) do
-                => link_to_ip @conn, tag_change.ip
-                => link_to_fingerprint @conn, tag_change.fingerprint
-
-              = if reverts_tag_changes?(@conn) do
-                .flex.flex__grow
-                a.button.button--state-danger href=~p"/tag_changes/#{tag_change}" data-method="delete" data-confirm="Are you really, really sure?"
-                  i.fa.fa-trash>
-                  span.hide-mobile Delete from history
-                  span.hide-desktop Delete
-                .flex.flex--centered.flex--gap-small
-                  span> Revert
-                  input.fancy-checkbox type="checkbox" name="ids[]" value=tag_change.id
-
-  p * Crossed out tags were reverted and thus are not retained
-
-  .block__header.block__header--light
     .page__pagination = pagination
 
   = if reverts_tag_changes?(@conn) do
-    = submit "Revert selected", class: "button", data: [confirm: "Are you really, really sure?"]
-    br
-    br
+    .block__header.block__header--light.block__header--sub
+      a data-click-checkall=".tag-changes-form"
+        i.fa.fa-check>
+        ' Toggle all
+
+  = form_for :tag_changes, ~p"/tag_changes/revert", [class: "tag-changes-form"], fn _f ->
+    .block__content.tag__changes
+      .block.block--fixed.block--warning
+        h4
+          i.fa.fa-triangle-exclamation>
+          strong Do not undo staff member tag changes!
+        p Ask them if you believe their changes are wrong. Staff members usually have a good reason to change tags. There might also be additional context, which you either can't see, or simply are unaware of.
+      = for tag_change <- @tag_changes do
+        = render "_tag_change.html", tag_change: tag_change, conn: @conn
+
+    p * Crossed out tags were reverted and thus are not retained
+
+    .block__header.block__header--light
+      .page__pagination = pagination
+
+    = if reverts_tag_changes?(@conn) do
+      = submit "Revert selected", class: "button", data: [confirm: "Are you really, really sure?"]
+      br
+      br
 
 h3 Allowed fields
 table.table

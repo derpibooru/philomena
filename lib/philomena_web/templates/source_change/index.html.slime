@@ -18,7 +18,8 @@
             td.center
               = link source_change.image_id, to: ~p"/images/#{source_change.image}"
             td.center
-              = render PhilomenaWeb.ImageView, "_image_container.html", image: source_change.image, size: :thumb_tiny, conn: @conn
+              .thumb-tiny-container
+                = render PhilomenaWeb.ImageView, "_image_container.html", image: source_change.image, size: :thumb_tiny, conn: @conn
 
             td
               = source_change.source_url

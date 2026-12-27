@@ -18,6 +18,9 @@ defmodule Philomena.Native do
   @spec markdown_has_image(String.t()) :: boolean()
   def markdown_has_image(_text), do: :erlang.nif_error(:nif_not_loaded)
 
+  @spec within_osa_codepoint_distance(String.t(), String.t(), integer()) :: boolean()
+  def within_osa_codepoint_distance(_s1, _s2, _max_dist), do: :erlang.nif_error(:nif_not_loaded)
+
   @spec camo_image_url(String.t()) :: String.t()
   def camo_image_url(_uri), do: :erlang.nif_error(:nif_not_loaded)
 

@@ -54,14 +54,14 @@ defmodule Philomena.Images.Filtering do
   ## Examples
 
       iex> document(image)
-      %{id: 42, tags: "safe", ...}
+      %{id: 42, tags: ["safe"], ...}
 
   """
   @spec document(Image.t()) :: map()
   def document(%Image{} = image) do
     %{
       id: image.id,
-      tags: image.tags |> Enum.flat_map(&([&1] ++ &1.aliases)) |> Enum.map_join(", ", & &1.name),
+      tags: image.tags |> Enum.flat_map(&([&1] ++ &1.aliases)) |> Enum.map(& &1.name),
       tag_count: length(image.tags),
       score: image.score,
       faves: image.faves_count,
@@ -69,6 +69,7 @@ defmodule Philomena.Images.Filtering do
       downvotes: image.downvotes_count,
       comment_count: image.comments_count,
       created_at: image.created_at,
+      updated_at: image.updated_at,
       first_seen_at: image.first_seen_at,
       source_url: image.source_url,
       width: image.image_width,

@@ -8,6 +8,7 @@ defmodule PhilomenaWeb.TagChangeControllerTest do
 
   import Philomena.AttributionFixtures
   import Philomena.ImagesFixtures
+  import Philomena.TagsFixtures
   import Philomena.UsersFixtures
 
   alias Philomena.Images
@@ -115,11 +116,52 @@ defmodule PhilomenaWeb.TagChangeControllerTest do
       refute response =~ "added test tag"
     end
 
-    test "invalid query-form input redirects with an error", %{conn: conn} do
-      conn = get(conn, ~p"/tag_changes?#{[sf: "unknown"]}")
+    test "invalid sort field and direction show both errors inline without results", %{conn: conn} do
+      conn = get(conn, ~p"/tag_changes?#{[sf: "unknown", sd: "up"]}")
+      response = html_response(conn, 200)
 
-      assert redirected_to(conn) == ~p"/tag_changes"
-      assert Phoenix.Flash.get(conn.assigns.flash, :error) == "Invalid tag change query."
+      refute Phoenix.Flash.get(conn.assigns.flash, :error)
+      assert response =~ ~s(<span class="help-block">Sf is invalid</span>)
+      assert response =~ ~s(<span class="help-block">Sd is invalid</span>)
+      refute response =~ "Tcq is invalid"
+      assert response =~ ~s(action="/tag_changes")
+      assert response =~ ~s(value="created_at.gte:1 week ago")
+      refute response =~ "Display only:"
+      refute response =~ "tag-changes-form"
+    end
+
+    test "invalid queries preserve each listing's form and show inline errors", %{conn: conn} do
+      user = confirmed_user_fixture()
+      image = image_fixture()
+      tag = tag_fixture()
+      moderator_conn = log_in_user(conn, moderator_user_fixture())
+
+      for {viewer, path, title} <- [
+            {conn, ~p"/tag_changes", "Tag Changes"},
+            {conn, ~p"/images/#{image}/tag_changes", "Tag Changes for Image ##{image.id}"},
+            {conn, ~p"/tags/#{tag}/tag_changes", "Tag Changes for Tag `#{tag.name}'"},
+            {conn, ~p"/profiles/#{user}/tag_changes", "Tag Changes for User `#{user.name}'"},
+            {moderator_conn, ~p"/ip_profiles/203.0.113.1/tag_changes",
+             "Tag Changes for IP `203.0.113.1'"},
+            {moderator_conn, ~p"/fingerprint_profiles/d015c342859dde3/tag_changes",
+             "Tag Changes for Fingerprint `d015c342859dde3'"}
+          ] do
+        conn = get(viewer, path, tcq: "(", sf: "tag_count", sd: "asc")
+        response = html_response(conn, 200)
+
+        assert response =~ Phoenix.HTML.safe_to_string(Phoenix.HTML.html_escape(title))
+        refute Phoenix.Flash.get(conn.assigns.flash, :error)
+        assert response =~ ~s(action="#{path}")
+        assert response =~ ~s|value="("|
+        assert response =~ ~s(<option selected value="tag_count">)
+        assert response =~ ~s(<option selected value="asc">)
+        assert response =~ ~s(<span class="help-block">Tcq is invalid)
+        assert response =~ "Allowed fields"
+        refute response =~ "Display only:"
+        refute response =~ "page__pagination"
+        refute response =~ "tag-changes-form"
+        refute response =~ "Revert selected"
+      end
     end
 
     test "an image route filters the listing to that image's changes", %{conn: conn} do
@@ -208,7 +250,7 @@ defmodule PhilomenaWeb.TagChangeControllerTest do
       refute response =~ "unrelated marker tag"
     end
 
-    test "discloses tag-change identity metadata only to authorized viewers", %{conn: conn} do
+    test "only authorized viewers see identity metadata and moderation controls", %{conn: conn} do
       user = confirmed_user_fixture()
 
       tag_change_fixture!(user, "identity marker tag, second tag",
@@ -219,12 +261,16 @@ defmodule PhilomenaWeb.TagChangeControllerTest do
       anonymous_response = html_response(get(conn, ~p"/tag_changes"), 200)
       refute anonymous_response =~ "198.51.100.25"
       refute anonymous_response =~ "ctagchange"
+      refute anonymous_response =~ "Delete from history"
+      refute anonymous_response =~ "Revert selected"
 
       moderator_response =
         html_response(get(log_in_user(conn, moderator_user_fixture()), ~p"/tag_changes"), 200)
 
       assert moderator_response =~ "198.51.100.25"
       assert moderator_response =~ "ctagcha"
+      assert moderator_response =~ "Delete from history"
+      assert moderator_response =~ "Revert selected"
     end
 
     test "tcq composes with an image route as AND", %{conn: conn} do
@@ -403,10 +449,14 @@ defmodule PhilomenaWeb.TagChangeControllerTest do
       added_response = html_response(get(conn, links["Added"]), 200)
       assert added_response =~ ~s(href="/images/#{adding_image.id}")
       refute added_response =~ ~s(href="/images/#{removing_image.id}")
+      assert added_response =~ ~s(class="added")
+      refute added_response =~ ~s(class="removed")
 
       removed_response = html_response(get(conn, links["Removed"]), 200)
       assert removed_response =~ ~s(href="/images/#{removing_image.id}")
       refute removed_response =~ ~s(href="/images/#{adding_image.id}")
+      assert removed_response =~ ~s(class="removed")
+      refute removed_response =~ ~s(class="added")
     end
   end
 

@@ -1348,12 +1348,12 @@ defmodule Philomena.PostsTest do
   end
 
   describe "event publication" do
-    test "create_post/4 broadcasts the created post with its topic and public forum",
+    test "create_post/4 broadcasts the created post with its topic and public forum for a verified user",
          %{forum: forum, topic: topic} do
       with_subscription(fn ->
         assert {:ok, %Post{} = post} =
                  Posts.create_post(
-                   actor(confirmed_user_fixture()),
+                   actor(verified_user_fixture()),
                    forum.short_name,
                    topic.slug,
                    %{"body" => "Broadcast reply"}
@@ -1371,6 +1371,31 @@ defmodule Philomena.PostsTest do
       end)
     end
 
+    test "create_post/4 does not broadcast an unapproved post",
+         %{forum: forum, topic: topic} do
+      approval_rule!()
+
+      with_subscription(fn ->
+        assert {:ok, %Post{} = post} =
+                 Posts.create_post(
+                   actor(confirmed_user_fixture()),
+                   forum.short_name,
+                   topic.slug,
+                   %{"body" => "Check this out https://example.com/"}
+                 )
+
+        post_id = post.id
+        topic_id = topic.id
+        forum_id = forum.id
+
+        refute_receive %Events.PostCreate{
+          post: %Post{id: ^post_id},
+          topic: %{id: ^topic_id},
+          forum: %Forum{id: ^forum_id}
+        }
+      end)
+    end
+
     test "create_post/4 does not broadcast for a staff-only forum" do
       forum = forum_fixture(access_level: "staff")
       topic = topic_fixture(forum)
@@ -1379,7 +1404,7 @@ defmodule Philomena.PostsTest do
       with_subscription(fn ->
         assert {:ok, %Post{}} =
                  Posts.create_post(
-                   actor(moderator_user_fixture()),
+                   actor(moderator_user_fixture(verified: true)),
                    forum.short_name,
                    topic.slug,
                    %{"body" => "Non-broadcasted reply"}

@@ -97,6 +97,9 @@ defmodule Philomena.TagChanges do
       }
 
       {:ok, page, QueryForm.changeset(query_form, user)}
+    else
+      {:error, changeset} ->
+        {:error, target, changeset}
     end
   end
 
@@ -287,7 +290,8 @@ defmodule Philomena.TagChanges do
   """
   @spec list_tag_changes(Actor.t(), map(), Search.pagination_params()) ::
           {:ok, TagChangePage.t(), Ecto.Changeset.t()}
-          | {:error, :unauthorized | Ecto.Changeset.t()}
+          | {:error, TagChangePage.target(), Ecto.Changeset.t()}
+          | {:error, :unauthorized}
   def list_tag_changes(%Actor{} = actor, params, pagination) do
     with :ok <- authorize(actor, :index, TagChange) do
       search_tag_changes(actor, nil, [], params, pagination)
@@ -316,7 +320,8 @@ defmodule Philomena.TagChanges do
           Search.pagination_params()
         ) ::
           {:ok, TagChangePage.t(), Ecto.Changeset.t()}
-          | {:error, :not_found | :unauthorized | Ecto.Changeset.t()}
+          | {:error, TagChangePage.target(), Ecto.Changeset.t()}
+          | {:error, :not_found | :unauthorized}
   def list_image_tag_changes(%Actor{} = actor, image_id, params, pagination) do
     with {:ok, image} <- Images.load_visible_image(actor, image_id) do
       search_tag_changes(actor, image, %{term: %{image_id: image.id}}, params, pagination)
@@ -337,7 +342,8 @@ defmodule Philomena.TagChanges do
   """
   @spec list_tag_tag_changes(Actor.t(), String.t(), map(), Search.pagination_params()) ::
           {:ok, TagChangePage.t(), Ecto.Changeset.t()}
-          | {:error, :not_found | :unauthorized | Ecto.Changeset.t()}
+          | {:error, TagChangePage.target(), Ecto.Changeset.t()}
+          | {:error, :not_found | :unauthorized}
   def list_tag_tag_changes(%Actor{} = actor, slug, params, pagination) when is_binary(slug) do
     with {:ok, tag} <- Tags.load_canonical_tag(actor, slug) do
       tag_ids = [tag.id | Enum.map(tag.aliases, & &1.id)]
@@ -362,7 +368,8 @@ defmodule Philomena.TagChanges do
   """
   @spec list_user_tag_changes(Actor.t(), String.t(), map(), Search.pagination_params()) ::
           {:ok, TagChangePage.t(), Ecto.Changeset.t()}
-          | {:error, :not_found | :unauthorized | Ecto.Changeset.t()}
+          | {:error, TagChangePage.target(), Ecto.Changeset.t()}
+          | {:error, :not_found | :unauthorized}
   def list_user_tag_changes(%Actor{} = actor, slug, params, pagination) do
     with {:ok, user} <- Users.load_profile(actor, slug) do
       user_resource_filter =
@@ -399,7 +406,8 @@ defmodule Philomena.TagChanges do
   """
   @spec list_ip_tag_changes(Actor.t(), String.t(), map(), Search.pagination_params()) ::
           {:ok, TagChangePage.t(), Ecto.Changeset.t()}
-          | {:error, :not_found | :unauthorized | Ecto.Changeset.t()}
+          | {:error, TagChangePage.target(), Ecto.Changeset.t()}
+          | {:error, :not_found | :unauthorized}
   def list_ip_tag_changes(%Actor{} = actor, ip, params, pagination) do
     with {:ok, ip} <- cast_ip(ip),
          :ok <- authorize(actor, :show, :identity_metadata) do
@@ -422,7 +430,8 @@ defmodule Philomena.TagChanges do
   """
   @spec list_fingerprint_tag_changes(Actor.t(), String.t(), map(), Search.pagination_params()) ::
           {:ok, TagChangePage.t(), Ecto.Changeset.t()}
-          | {:error, :not_found | :unauthorized | Ecto.Changeset.t()}
+          | {:error, TagChangePage.target(), Ecto.Changeset.t()}
+          | {:error, :not_found | :unauthorized}
   def list_fingerprint_tag_changes(%Actor{} = actor, fingerprint, params, pagination) do
     with {:ok, fingerprint} <- cast_fingerprint(fingerprint),
          :ok <- authorize(actor, :show, :identity_metadata) do

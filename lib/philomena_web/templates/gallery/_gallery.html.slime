@@ -1,8 +1,9 @@
 - link = ~p"/galleries/#{@gallery}"
 
 .media-box
-  a.media-box__header.media-box__header--link href=link title=@gallery.title
-    = @gallery.title
+  .media-box__header
+    a.media-box__header__link href=link title=@gallery.title
+      = @gallery.title
 
   .media-box__content.media-box__content--large
     .media-box__overlay

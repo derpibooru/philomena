@@ -1,6 +1,6 @@
 use std::{assert_matches, collections::HashMap, sync::Arc};
 
-use crate::{domains, markdown::*};
+use crate::{domains, edit_distance, markdown::*};
 
 fn test_options() -> comrak::Options<'static> {
     let mut options = common_options();
@@ -506,4 +506,36 @@ fn relativizes_root_and_preserves_unsafe_paths() {
     ] {
         assert_eq!(domains::relativize(&domains, url), expected, "{url}");
     }
+}
+
+#[test]
+fn test_within_osa_codepoint_distance() {
+    let f = |s1: &str, s2: &str, dist: usize| {
+        edit_distance::within_osa_codepoint_distance(s1.to_owned(), s2.to_owned(), dist)
+    };
+
+    assert!(f("", "", 0));
+    assert!(f("abc", "abc", 0));
+    assert!(!f("abc", "abe", 0));
+
+    // Insertion, deletion, substitution
+    assert!(f("abc", "abcd", 1));
+    assert!(f("abc", "ac", 1));
+    assert!(f("abc", "axc", 1));
+
+    // Adjacent transposition
+    assert!(f("ac", "ca", 1));
+    assert!(f("abcd", "acbd", 1));
+
+    // Unicode code points
+    assert!(f("café", "cafe", 1));
+    assert!(f("🐱🐶", "🐶🐱", 1));
+    assert!(f("", "🐱", 1));
+
+    // Not unrestricted Damerau-Levenshtein
+    assert!(!f("CA", "ABC", 2));
+    assert!(f("CA", "ABC", 3));
+
+    assert!(!f("abc", "xyz", 2));
+    assert!(f("abc", "xyz", 3));
 }

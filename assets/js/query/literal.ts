@@ -45,46 +45,50 @@ function makeWildcardMatcher(term: string): FieldMatcher {
   };
 }
 
+function withinOsaCodepointDistance(
+  s1: string[],
+  s2: string[],
+  maxDist: number,
+  leftStart: number,
+  rightStart: number,
+): boolean {
+  let i = leftStart;
+  let j = rightStart;
+
+  if (Math.abs(s1.length - i - (s2.length - j)) > maxDist) {
+    return false;
+  }
+
+  while (i < s1.length && j < s2.length && s1[i] === s2[j]) {
+    i++;
+    j++;
+  }
+
+  if (i === s1.length || j === s2.length) {
+    return true;
+  }
+
+  if (maxDist === 0) {
+    return false;
+  }
+
+  // Recursion depth is bounded to the maximum distance even for long strings.
+  return (
+    /* substitution */ withinOsaCodepointDistance(s1, s2, maxDist - 1, i + 1, j + 1) ||
+    /* insertion */ withinOsaCodepointDistance(s1, s2, maxDist - 1, i + 1, j) ||
+    /* deletion */ withinOsaCodepointDistance(s1, s2, maxDist - 1, i, j + 1) ||
+    /* transposition */ (s2[j + 1] === s1[i] &&
+      s1[i + 1] === s2[j] &&
+      withinOsaCodepointDistance(s1, s2, maxDist - 1, i + 2, j + 2))
+  );
+}
+
 function fuzzyMatch(term: string, targetStr: string, fuzz: number): boolean {
-  const targetDistance = fuzz < 1.0 ? targetStr.length * (1.0 - fuzz) : fuzz;
-  const targetStrLower = targetStr.toLowerCase();
+  const termCodepoints = Array.from(term.toLowerCase());
+  const targetStrCodepoints = Array.from(targetStr.toLowerCase());
+  const targetDistance = Math.min(Math.trunc(fuzz), 2);
 
-  // Work vectors, representing the last three populated
-  // rows of the dynamic programming matrix of the iterative
-  // optimal string alignment calculation.
-  let v0: number[] = [];
-  let v1: number[] = [];
-  let v2: number[] = [];
-  let temp: number[];
-
-  for (let i = 0; i <= targetStrLower.length; i += 1) {
-    v1.push(i);
-  }
-
-  for (let i = 0; i < term.length; i += 1) {
-    v2[0] = i;
-    for (let j = 0; j < targetStrLower.length; j += 1) {
-      const cost = term[i] === targetStrLower[j] ? 0 : 1;
-      v2[j + 1] = Math.min(
-        // Deletion.
-        v1[j + 1] + 1,
-        // Insertion.
-        v2[j] + 1,
-        // Substitution or No Change.
-        v1[j] + cost,
-      );
-      if (i > 1 && j > 1 && term[i] === targetStrLower[j - 1] && targetStrLower[i - 1] === targetStrLower[j]) {
-        v2[j + 1] = Math.min(v2[j], v0[j - 1] + cost);
-      }
-    }
-    // Rotate dem vec pointers bra.
-    temp = v0;
-    v0 = v1;
-    v1 = v2;
-    v2 = temp;
-  }
-
-  return v1[targetStrLower.length] <= targetDistance;
+  return withinOsaCodepointDistance(termCodepoints, targetStrCodepoints, targetDistance, 0, 0);
 }
 
 function makeFuzzyMatcher(term: string, fuzz: number): FieldMatcher {

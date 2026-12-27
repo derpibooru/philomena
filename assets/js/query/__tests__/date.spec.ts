@@ -5,6 +5,14 @@ function daysAgo(days: number) {
 }
 
 describe('Date parsing', () => {
+  it('should match relative dates (implicit ranges)', () => {
+    const matcher = makeDateMatcher('3 days ago', 'eq');
+
+    expect(matcher(daysAgo(3), 'created_at', 0)).toBe(true);
+    expect(matcher(daysAgo(2.5), 'created_at', 0)).toBe(true);
+    expect(matcher(daysAgo(2), 'created_at', 0)).toBe(false);
+  });
+
   it('should match relative dates (upper bound)', () => {
     const matcher = makeDateMatcher('3 days ago', 'lte');
 
@@ -19,7 +27,37 @@ describe('Date parsing', () => {
     expect(matcher(daysAgo(2), 'created_at', 0)).toBe(true);
   });
 
-  it('should match absolute date ranges', () => {
+  describe('range interpretations', () => {
+    it('matches .lt as strictly earlier than the referenced date', () => {
+      const ltMatcher = makeDateMatcher('2024-05-20', 'lt');
+      expect(ltMatcher(new Date(Date.UTC(2024, 4, 21)).toISOString(), 'created_at', 0)).toBe(false);
+      expect(ltMatcher(new Date(Date.UTC(2024, 4, 20)).toISOString(), 'created_at', 0)).toBe(false);
+      expect(ltMatcher(new Date(Date.UTC(2023, 4, 19)).toISOString(), 'created_at', 0)).toBe(true);
+    });
+
+    it('matches .lte as including the referenced date', () => {
+      const lteMatcher = makeDateMatcher('2024-05-20', 'lte');
+      expect(lteMatcher(new Date(Date.UTC(2024, 4, 21)).toISOString(), 'created_at', 0)).toBe(false);
+      expect(lteMatcher(new Date(Date.UTC(2024, 4, 20)).toISOString(), 'created_at', 0)).toBe(true);
+      expect(lteMatcher(new Date(Date.UTC(2023, 4, 19)).toISOString(), 'created_at', 0)).toBe(true);
+    });
+
+    it('matches .gt as strictly greater than the referenced date', () => {
+      const gtMatcher = makeDateMatcher('2024-05-20', 'gt');
+      expect(gtMatcher(new Date(Date.UTC(2024, 4, 21)).toISOString(), 'created_at', 0)).toBe(true);
+      expect(gtMatcher(new Date(Date.UTC(2024, 4, 20)).toISOString(), 'created_at', 0)).toBe(false);
+      expect(gtMatcher(new Date(Date.UTC(2023, 4, 19)).toISOString(), 'created_at', 0)).toBe(false);
+    });
+
+    it('matches .gte as including the referenced date', () => {
+      const gteMatcher = makeDateMatcher('2024-05-20', 'gte');
+      expect(gteMatcher(new Date(Date.UTC(2024, 4, 21)).toISOString(), 'created_at', 0)).toBe(true);
+      expect(gteMatcher(new Date(Date.UTC(2024, 4, 20)).toISOString(), 'created_at', 0)).toBe(true);
+      expect(gteMatcher(new Date(Date.UTC(2023, 4, 19)).toISOString(), 'created_at', 0)).toBe(false);
+    });
+  });
+
+  it('should match absolute date ranges through years', () => {
     const ltMatcher = makeDateMatcher('2025', 'lt');
     const gtMatcher = makeDateMatcher('2023', 'gt');
 

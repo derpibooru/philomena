@@ -6,6 +6,8 @@ defmodule PhilomenaQuery.Parse.Evaluator do
   # TODO: rethink the necessity of this module.
   # Can we do this in the search engine instead?
 
+  alias Philomena.Native
+
   @doc """
   Check whether a hit is matched by a query.
 
@@ -29,40 +31,34 @@ defmodule PhilomenaQuery.Parse.Evaluator do
   end
 
   def hits?(doc, %{range: range_query}) do
-    [term] = Map.keys(range_query)
-    doc_values = wrap(doc[atomify(term)])
+    [{term, bounds}] = Enum.to_list(range_query)
 
-    range_query[term]
-    |> Enum.all?(fn
-      {:gt, query_val} ->
-        Enum.any?(doc_values, &(&1 > query_val))
+    doc[atomify(term)]
+    |> List.wrap()
+    |> Enum.any?(fn value ->
+      value = orderable_value(value)
 
-      {:gte, query_val} ->
-        Enum.any?(doc_values, &(&1 >= query_val))
-
-      {:lt, query_val} ->
-        Enum.any?(doc_values, &(&1 < query_val))
-
-      {:lte, query_val} ->
-        Enum.any?(doc_values, &(&1 <= query_val))
+      Enum.all?(bounds, fn
+        {:gt, bound} -> value > orderable_value(bound)
+        {:gte, bound} -> value >= orderable_value(bound)
+        {:lt, bound} -> value < orderable_value(bound)
+        {:lte, bound} -> value <= orderable_value(bound)
+      end)
     end)
   end
 
   def hits?(doc, %{fuzzy: fuzzy_query}) do
     [{term, %{value: query_val, fuzziness: fuzziness}}] = Enum.to_list(fuzzy_query)
 
-    wrap(doc[atomify(term)])
+    fuzziness =
+      fuzziness
+      |> trunc()
+      |> min(2)
+
+    doc[atomify(term)]
+    |> List.wrap()
     |> Enum.any?(fn doc_val ->
-      cond do
-        fuzziness >= 1 ->
-          levenshtein(query_val, doc_val) <= fuzziness
-
-        fuzziness >= 0 ->
-          levenshtein(query_val, doc_val) <= trunc((1 - fuzziness) * byte_size(query_val))
-
-        true ->
-          false
-      end
+      Native.within_osa_codepoint_distance(query_val, doc_val, fuzziness)
     end)
   end
 
@@ -70,7 +66,8 @@ defmodule PhilomenaQuery.Parse.Evaluator do
     [{term, query_val}] = Enum.to_list(wildcard_query)
     query_re = wildcard_to_regex(query_val)
 
-    wrap(doc[atomify(term)])
+    doc[atomify(term)]
+    |> List.wrap()
     |> Enum.any?(&Regex.match?(query_re, &1 || ""))
   end
 
@@ -79,7 +76,8 @@ defmodule PhilomenaQuery.Parse.Evaluator do
     # there is no good reason to import a term stemmer
     [{term, query_val}] = Enum.to_list(phrase_query)
 
-    wrap(doc[atomify(term)])
+    doc[atomify(term)]
+    |> List.wrap()
     |> Enum.any?(&String.contains?(&1, query_val))
   end
 
@@ -91,14 +89,16 @@ defmodule PhilomenaQuery.Parse.Evaluator do
   def hits?(doc, %{term: term_query}) do
     [{term, query_val}] = Enum.to_list(term_query)
 
-    wrap(doc[atomify(term)])
+    doc[atomify(term)]
+    |> List.wrap()
     |> Enum.member?(query_val)
   end
 
   def hits?(doc, %{terms: terms_query}) do
     [{term, query_vals}] = Enum.to_list(terms_query)
 
-    wrap(doc[atomify(term)])
+    doc[atomify(term)]
+    |> List.wrap()
     |> Enum.any?(&Enum.member?(query_vals, &1))
   end
 
@@ -114,60 +114,11 @@ defmodule PhilomenaQuery.Parse.Evaluator do
   defp should(doc, queries) when is_list(queries), do: Enum.any?(queries, &hits?(doc, &1))
   defp should(doc, query), do: hits?(doc, query)
 
-  defp wrap(list) when is_list(list), do: list
-  defp wrap(object), do: [object]
-
   defp atomify(atom) when is_atom(atom), do: atom
   defp atomify(string) when is_binary(string), do: String.to_existing_atom(string)
 
-  defp levenshtein(s1, s2) do
-    {dist, _lookup} = levenshtein_lookup(s1, s2, %{}, 0)
-
-    dist
-  end
-
-  defp levenshtein_lookup(s1, s2, lookup, times) do
-    case lookup[{s1, s2}] do
-      nil ->
-        levenshtein_execute(s1, s2, lookup, times)
-
-      val ->
-        {val, lookup}
-    end
-  end
-
-  # Avoid pursuing excessively time-consuming substrings
-  defp levenshtein_execute(s1, s2, lookup, times) when times > 2,
-    do: {max(byte_size(s1), byte_size(s2)), lookup}
-
-  defp levenshtein_execute("", s2, lookup, _times), do: {byte_size(s2), lookup}
-  defp levenshtein_execute(s1, "", lookup, _times), do: {byte_size(s1), lookup}
-  defp levenshtein_execute(s1, s1, lookup, _times), do: {0, lookup}
-
-  defp levenshtein_execute(s1, s2, lookup, times) do
-    {deletion, lookup} = levenshtein_lookup(chop(s1), s2, lookup, times + 1)
-    {insertion, lookup} = levenshtein_lookup(s1, chop(s2), lookup, times + 1)
-    {substitution, lookup} = levenshtein_lookup(chop(s1), chop(s2), lookup, times + 1)
-
-    min =
-      Enum.min([
-        deletion + 1,
-        insertion + 1,
-        substitution + last_bytes_different?(s1, s2)
-      ])
-
-    lookup = Map.put(lookup, {s1, s2}, min)
-
-    {min, lookup}
-  end
-
-  defp chop(str) when is_binary(str), do: binary_part(str, 0, byte_size(str) - 1)
-
-  defp last_bytes_different?(s1, s2)
-       when binary_part(s1, byte_size(s1) - 1, 1) == binary_part(s2, byte_size(s2) - 1, 1),
-       do: 0
-
-  defp last_bytes_different?(_s1, _s2), do: 1
+  defp orderable_value(%DateTime{} = value), do: DateTime.to_unix(value, :microsecond)
+  defp orderable_value(value), do: value
 
   # The user input to Regex compilation sanitized by construction
   # sobelow_skip ["DOS.Regex"]

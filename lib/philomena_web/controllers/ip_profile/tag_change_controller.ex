@@ -8,29 +8,30 @@ defmodule PhilomenaWeb.IpProfile.TagChangeController do
 
   def index(conn, %{"ip_profile_id" => ip} = params) do
     case TagChanges.list_ip_tag_changes(conn.assigns.actor, ip, params, conn.assigns.pagination) do
-      {:ok, %TagChangePage{target: normalized_ip, tag_changes: tag_changes} = page, changeset} ->
-        ip = to_string(normalized_ip)
-        path = ~p"/ip_profiles/#{ip}/tag_changes"
+      {:ok, %TagChangePage{} = page, changeset} ->
+        index(conn, page, to_string(page.target), changeset)
 
-        conn
-        |> put_view(PhilomenaWeb.TagChangeView)
-        |> render("index.html",
-          title: "Tag Changes for IP `#{ip}'",
-          path: path,
-          pagination_route: fn query -> "#{path}?#{Plug.Conn.Query.encode(query)}" end,
-          tag_changes: tag_changes,
-          added_query: page.added_query,
-          removed_query: page.removed_query,
-          changeset: changeset
-        )
-
-      {:error, %Ecto.Changeset{}} ->
-        conn
-        |> put_flash(:error, "Invalid tag change query.")
-        |> redirect(to: "/tag_changes")
+      {:error, target, %Ecto.Changeset{} = changeset} ->
+        index(conn, nil, to_string(target), changeset)
 
       error ->
         error
     end
+  end
+
+  defp index(conn, page, ip, changeset) do
+    path = ~p"/ip_profiles/#{ip}/tag_changes"
+
+    conn
+    |> put_view(PhilomenaWeb.TagChangeView)
+    |> render("index.html",
+      title: "Tag Changes for IP `#{ip}'",
+      path: path,
+      pagination_route: fn query -> "#{path}?#{Plug.Conn.Query.encode(query)}" end,
+      tag_changes: page && page.tag_changes,
+      added_query: page && page.added_query,
+      removed_query: page && page.removed_query,
+      changeset: changeset
+    )
   end
 end

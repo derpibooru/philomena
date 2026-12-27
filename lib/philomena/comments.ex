@@ -61,13 +61,17 @@ defmodule Philomena.Comments do
     end
   end
 
-  defp broadcast_comment_create(%Comment{} = comment) do
+  defp maybe_broadcast_comment_create(%Comment{approved: true} = comment) do
     Events.broadcast(%Events.CommentCreate{comment: comment})
   end
 
-  defp broadcast_comment_update(%Comment{} = comment) do
+  defp maybe_broadcast_comment_create(_comment), do: :ok
+
+  defp maybe_broadcast_comment_update(%Comment{approved: true} = comment) do
     Events.broadcast(%Events.CommentUpdate{comment: comment})
   end
+
+  defp maybe_broadcast_comment_update(_comment), do: :ok
 
   defp load_direction(%User{settings: %{comments_newest_first: false}}), do: :asc
   defp load_direction(_user), do: :desc
@@ -422,7 +426,7 @@ defmodule Philomena.Comments do
       |> Multi.transact()
       |> case do
         {:ok, %{comment: %Comment{} = comment}} ->
-          broadcast_comment_create(comment)
+          maybe_broadcast_comment_create(comment)
           {:ok, comment}
 
         {:error, :action_reservation, :rate_limited, _changes} ->
@@ -549,7 +553,7 @@ defmodule Philomena.Comments do
       |> Multi.transact()
       |> case do
         {:ok, %{comment: %Comment{} = comment}} ->
-          broadcast_comment_update(comment)
+          maybe_broadcast_comment_update(comment)
           {:ok, {image, comment}}
 
         {:error, :comment, %Ecto.Changeset{} = changeset, _changes} ->

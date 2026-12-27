@@ -1,4 +1,4 @@
-use crate::{camo, markdown, markdown_diff};
+use crate::{camo, edit_distance, markdown, markdown_diff};
 use rustler::{Atom, Binary, Env};
 use std::collections::HashMap;
 
@@ -35,6 +35,13 @@ fn markdown_to_html_unsafe(input: &str, reps: HashMap<String, String>) -> String
 #[rustler::nif(schedule = "DirtyCpu")]
 fn markdown_diff_to_html(old: &str, new: &str) -> String {
     markdown_diff::to_html(old, new)
+}
+
+// Edit distance NIF wrappers.
+
+#[rustler::nif(schedule = "DirtyCpu")]
+fn within_osa_codepoint_distance(s1: String, s2: String, max_dist: usize) -> bool {
+    max_dist <= 2 && edit_distance::within_osa_codepoint_distance(s1, s2, max_dist)
 }
 
 // Camo NIF wrappers.

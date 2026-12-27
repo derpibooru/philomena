@@ -3,6 +3,8 @@ defmodule Philomena.SiteStatisticsTest do
 
   @moduletag :search
 
+  import Philomena.UsersFixtures
+
   alias Philomena.Comments.Comment
   alias Philomena.Images.Image
   alias Philomena.SiteStatistics
@@ -36,6 +38,20 @@ defmodule Philomena.SiteStatisticsTest do
     assert statistics.images_in_galleries == 0
     assert statistics.image_aggs["aggregations"]["non_deleted"]["doc_count"] == 0
     assert statistics.comment_aggs["hits"]["total"]["value"] == 0
+  end
+
+  test "counts only confirmed users, using registration time for the last 24 hours" do
+    user_fixture()
+    confirmed_user_fixture()
+
+    confirmed_user_fixture()
+    |> change(created_at: DateTime.add(DateTime.utc_now(:second), -2, :day))
+    |> Repo.update!()
+
+    statistics = SiteStatistics.calculate()
+
+    assert statistics.users_count == 2
+    assert statistics.users_24h == 1
   end
 
   test "the web updater renders and persists the domain snapshot" do

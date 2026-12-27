@@ -165,16 +165,55 @@ defmodule Philomena.TagChangesTest do
       assert Enum.map(page.entries, & &1.id) == [tag_change.id]
     end
 
-    test "invalid query and sort input return rejected changesets" do
-      assert {:error, %Ecto.Changeset{valid?: false} = changeset} =
-               TagChanges.list_tag_changes(actor(), %{"sf" => "unknown"}, @pagination)
+    test "invalid global query and sort input return a nil target and rejected changeset" do
+      assert {:error, nil, %Ecto.Changeset{valid?: false} = changeset} =
+               TagChanges.list_tag_changes(
+                 actor(),
+                 %{"sf" => "unknown", "sd" => "up"},
+                 @pagination
+               )
 
       assert "is invalid" in errors_on(changeset).sf
+      assert "is invalid" in errors_on(changeset).sd
 
-      assert {:error, %Ecto.Changeset{valid?: false} = changeset} =
+      assert {:error, nil, %Ecto.Changeset{valid?: false} = changeset} =
                TagChanges.list_tag_changes(actor(), %{"tcq" => "("}, @pagination)
 
       assert errors_on(changeset).tcq != []
+    end
+
+    test "invalid queries retain the resolved resource and submitted form" do
+      user = confirmed_user_fixture()
+      image = image_fixture()
+      tag = tag_fixture()
+      moderator = actor(moderator_user_fixture())
+      params = %{"tcq" => "(", "sf" => "tag_count", "sd" => "asc"}
+
+      assert {:error, loaded_image, %Ecto.Changeset{params: ^params}} =
+               TagChanges.list_image_tag_changes(actor(), image.id, params, @pagination)
+
+      assert loaded_image.id == image.id
+
+      assert {:error, loaded_tag, %Ecto.Changeset{params: ^params}} =
+               TagChanges.list_tag_tag_changes(actor(), tag.slug, params, @pagination)
+
+      assert loaded_tag.id == tag.id
+
+      assert {:error, loaded_user, %Ecto.Changeset{params: ^params}} =
+               TagChanges.list_user_tag_changes(actor(), user.slug, params, @pagination)
+
+      assert loaded_user.id == user.id
+
+      assert {:error, %Postgrex.INET{address: {203, 0, 113, 1}}, %Ecto.Changeset{params: ^params}} =
+               TagChanges.list_ip_tag_changes(moderator, "203.0.113.1", params, @pagination)
+
+      assert {:error, "d015c342859dde3", %Ecto.Changeset{params: ^params}} =
+               TagChanges.list_fingerprint_tag_changes(
+                 moderator,
+                 " D015C342859DDE3 ",
+                 params,
+                 @pagination
+               )
     end
 
     test "resource APIs resolve image, tag, and user targets independently" do
