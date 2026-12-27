@@ -42,12 +42,26 @@ defmodule PhilomenaQuery.Parse.EvaluatorTest do
       refute matches?("fluttersho~0.8", %{tags: "fluttershy"})
     end
 
-    test "handles integer edit distances at most two" do
+    test "handles integer edit distances and clamps to two" do
       assert matches?("fluttersho~0", %{tags: "fluttersho"})
       refute matches?("fluttersho~0", %{tags: "fluttershy"})
 
       assert matches?("fluttersho~1", %{tags: "fluttersho"})
       assert matches?("fluttersho~1", %{tags: "fluttershy"})
+
+      assert matches?("fluttershy~2", %{tags: "fluttersho"})
+      assert matches?("fluttershy~2", %{tags: "clutterspy"})
+      refute matches?("fluttershy~2", %{tags: "clutterspi"})
+
+      assert matches?("fluttershy~3", %{tags: "flittersho"})
+      refute matches?("fluttershy~3", %{tags: "flutter"})
+    end
+
+    test "operates on codepoints, not bytes" do
+      assert matches?("🦊~1", %{tags: "🐴"})
+      assert matches?("a🦊~1", %{tags: "a🐴"})
+      refute matches?("a🦊~1", %{tags: "b🐴"})
+      assert matches?("a🦊~2", %{tags: "🐴b"})
     end
   end
 end

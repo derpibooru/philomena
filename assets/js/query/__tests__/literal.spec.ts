@@ -49,5 +49,18 @@ describe('Literal field parsing', () => {
       expect(threeMatcher('flittersho', 'tags', 0)).toBe(true);
       expect(threeMatcher('flutter', 'tags', 0)).toBe(false);
     });
+
+    it('should count only adjacent swaps as a single edit', () => {
+      const matcher = makeLiteralMatcher('pony', 1, false);
+      expect(matcher('pnoy', 'tags', 0)).toBe(true);
+      expect(matcher('pyno', 'tags', 0)).toBe(false);
+    });
+
+    it('should operate on codepoints, not bytes', () => {
+      expect(makeLiteralMatcher('🦊', 1, false)('🐴', 'tags', 0)).toBe(true);
+      expect(makeLiteralMatcher('a🦊', 1, false)('a🐴', 'tags', 0)).toBe(true);
+      expect(makeLiteralMatcher('a🦊', 1, false)('b🐴', 'tags', 0)).toBe(false);
+      expect(makeLiteralMatcher('a🦊', 2, false)('🐴b', 'tags', 0)).toBe(true);
+    });
   });
 });

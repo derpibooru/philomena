@@ -6,6 +6,8 @@ defmodule PhilomenaQuery.Parse.Evaluator do
   # TODO: rethink the necessity of this module.
   # Can we do this in the search engine instead?
 
+  alias Philomena.Native
+
   @doc """
   Check whether a hit is matched by a query.
 
@@ -56,7 +58,7 @@ defmodule PhilomenaQuery.Parse.Evaluator do
     doc[atomify(term)]
     |> wrap()
     |> Enum.any?(fn doc_val ->
-      levenshtein(query_val, doc_val) <= fuzziness
+      Native.within_osa_codepoint_distance(query_val, doc_val, fuzziness)
     end)
   end
 
@@ -116,55 +118,6 @@ defmodule PhilomenaQuery.Parse.Evaluator do
 
   defp orderable_value(%DateTime{} = value), do: DateTime.to_unix(value, :microsecond)
   defp orderable_value(value), do: value
-
-  defp levenshtein(s1, s2) do
-    {dist, _lookup} = levenshtein_lookup(s1, s2, %{}, 0)
-
-    dist
-  end
-
-  defp levenshtein_lookup(s1, s2, lookup, times) do
-    case lookup[{s1, s2}] do
-      nil ->
-        levenshtein_execute(s1, s2, lookup, times)
-
-      val ->
-        {val, lookup}
-    end
-  end
-
-  # Avoid pursuing excessively time-consuming substrings
-  defp levenshtein_execute(s1, s2, lookup, times) when times > 2,
-    do: {max(byte_size(s1), byte_size(s2)), lookup}
-
-  defp levenshtein_execute("", s2, lookup, _times), do: {byte_size(s2), lookup}
-  defp levenshtein_execute(s1, "", lookup, _times), do: {byte_size(s1), lookup}
-  defp levenshtein_execute(s1, s1, lookup, _times), do: {0, lookup}
-
-  defp levenshtein_execute(s1, s2, lookup, times) do
-    {deletion, lookup} = levenshtein_lookup(chop(s1), s2, lookup, times + 1)
-    {insertion, lookup} = levenshtein_lookup(s1, chop(s2), lookup, times + 1)
-    {substitution, lookup} = levenshtein_lookup(chop(s1), chop(s2), lookup, times + 1)
-
-    min =
-      Enum.min([
-        deletion + 1,
-        insertion + 1,
-        substitution + last_bytes_different?(s1, s2)
-      ])
-
-    lookup = Map.put(lookup, {s1, s2}, min)
-
-    {min, lookup}
-  end
-
-  defp chop(str) when is_binary(str), do: binary_part(str, 0, byte_size(str) - 1)
-
-  defp last_bytes_different?(s1, s2)
-       when binary_part(s1, byte_size(s1) - 1, 1) == binary_part(s2, byte_size(s2) - 1, 1),
-       do: 0
-
-  defp last_bytes_different?(_s1, _s2), do: 1
 
   # The user input to Regex compilation sanitized by construction
   # sobelow_skip ["DOS.Regex"]
