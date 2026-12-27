@@ -77,6 +77,17 @@ defmodule Philomena.FiltersTest do
       assert safe_id == safe.id
     end
 
+    test "a fuzzy filter matches an individual tag on an image with multiple tags" do
+      matching = image_fixture(tags: "safe, fluttershy") |> Repo.preload(tags: :aliases)
+      other = image_fixture(tags: "safe, rarity") |> Repo.preload(tags: :aliases)
+      current = %Filter{hidden_complex_str: "fluttersho~1"}
+
+      image_filter = Filters.compile_image_filter(actor(), current, nil)
+
+      assert Images.filter_or_spoiler_hits?(matching, image_filter)
+      refute Images.filter_or_spoiler_hits?(other, image_filter)
+    end
+
     test "an invalid hidden expression hides every image" do
       document = Filtering.document(Repo.preload(image_fixture(), tags: :aliases))
 
