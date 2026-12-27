@@ -72,6 +72,22 @@ defmodule PhilomenaWeb.CommissionControllerTest do
       refute first_listing.id == second_listing.id
     end
 
+    test "pagination works with with decimal filters", %{conn: conn} do
+      for name <- ["First Artist", "Second Artist"] do
+        recently_active_user_fixture(%{name: name}) |> listed_commission_fixture()
+      end
+
+      conn =
+        get(conn, ~p"/commissions?#{[per_page: 1, commission: [price_min: 10.5, price_max: 30]]}")
+
+      response = html_response(conn, 200)
+      [_, href] = Regex.run(~r|href="(/commissions\?page=2[^"]*)"|, response)
+      path = String.replace(href, "&amp;", "&")
+
+      assert %{"commission" => %{"price_min" => "10.5", "price_max" => "30"}, "per_page" => "1"} =
+               Plug.Conn.Query.decode(URI.parse(path).query)
+    end
+
     test "does not list commissions without items", %{conn: conn} do
       user = recently_active_user_fixture(%{name: "Test Itemless Artist"})
       _commission = commission_fixture(user)

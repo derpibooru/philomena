@@ -22,4 +22,14 @@ defmodule Philomena.Commissions.QueryForm do
     |> cast(params, [:seed, :item_type, :category, :keywords, :price_min, :price_max])
     |> validate_inclusion(:seed, 0..@max_seed)
   end
+
+  @doc false
+  def scope(%__MODULE__{} = query_form) do
+    default = %__MODULE__{}
+
+    query_form
+    |> Map.filter(fn {k, v} -> Map.fetch!(default, k) != v end)
+    |> Map.replace_lazy(:price_min, &Decimal.to_string/1)
+    |> Map.replace_lazy(:price_max, &Decimal.to_string/1)
+  end
 end
