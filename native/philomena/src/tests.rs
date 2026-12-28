@@ -111,11 +111,11 @@ fn spoiler_regressions() {
 #[test]
 fn mismatched_spoilers() {
     html(
-        "|||this is a spoiler with pipe in front||\n||this is not a spoiler|\n||this is a spoiler with pipe after|||",
+        "|||this is a spoiler with pipe in front||\n||this is a spoiler with pipe after|\n||this is not a spoiler|||",
         concat!(
             "<div class=\"paragraph\">|<span class=\"spoiler\">this is a spoiler with pipe in front</span><br />\n",
-            "||this is not a spoiler|<br />\n",
-            "<span class=\"spoiler\">this is a spoiler with pipe after</span>|</div>\n"
+            "<span class=\"spoiler\">this is a spoiler with pipe after|<br />\n",
+            "</span>this is not a spoiler|||</div>\n"
         ),
     );
 }

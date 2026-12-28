@@ -6,26 +6,25 @@ use std::sync::Arc;
 pub fn common_options() -> Options<'static> {
     let mut options = Options::default();
 
-    // Upstream options
     options.extension.autolink = true;
-    options.extension.table = true;
     options.extension.description_lists = true;
-    options.extension.superscript = true;
+    options.extension.greentext = true;
+    options.extension.spoiler = true;
     options.extension.strikethrough = true;
+    options.extension.subscript = true;
+    options.extension.superscript = true;
+    options.extension.table = true;
+    options.extension.underline = true;
+
+    options.parse.ignore_empty_links = true;
     options.parse.ignore_setext = true;
     options.parse.smart = true;
-    options.render.hardbreaks = true;
-    options.render.github_pre_lang = true;
+
     options.render.escape = true;
+    options.render.github_pre_lang = true;
+    options.render.hardbreaks = true;
 
-    // Philomena options
-    options.extension.underline = true;
-    options.extension.spoiler = true;
-    options.extension.greentext = true;
-    options.extension.subscript = true;
     options.extension.philomena = true;
-    options.render.ignore_empty_links = true;
-
     options.extension.image_url_rewriter = Some(Arc::new(|url: &str| camo::image_url(url)));
 
     if let Some(domains) = domains::get() {
