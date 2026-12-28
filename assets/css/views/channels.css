@@ -6,10 +6,6 @@
   white-space: nowrap;
 }
 
-.media-box__header--channel {
-  width: 240px;
-}
-
 .media-box__header--channel .label {
   vertical-align: middle;
   line-height: 11px;
