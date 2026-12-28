@@ -59,9 +59,7 @@
 }
 
 .media-box__header {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  text-align: center;
   background: var(--media-box-color);
   color: var(--foreground-color);
   line-height: var(--media-box-header-height);
@@ -71,7 +69,7 @@
 
 /* Links that take up the whole width of .media-box (title links) should use this class */
 .media-box__header__link {
-  width: 100%;
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   text-align: center;
@@ -85,6 +83,12 @@
 }
 
 /* Containers with a row of links (e.g. image thumbnail header) should use this class. */
+.media-box__header--link-row {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+}
+
 .media-box__header--link-row > a {
   display: inline-block;
 }
