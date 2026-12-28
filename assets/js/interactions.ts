@@ -87,6 +87,9 @@ function setScore(imageId: string, data: ScorePayload) {
   onImage(imageId, '.downvotes', el => {
     el.textContent = String(data.downvotes);
   });
+  onImage(imageId, '.interaction--fave', el => {
+    el.title = `Favorites (${data.faves})`;
+  });
 }
 
 /* These change the visual appearance of interaction links.

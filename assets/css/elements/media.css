@@ -96,12 +96,11 @@
 }
 
 .media-box__header--small {
-  width: var(--media-small-container-width);
   font-size: 11px;
 }
 
 .media-box__header--small a {
-  padding: 0 3px;
+  padding: 0 2px;
 }
 
 .media-box__header--unselected {
